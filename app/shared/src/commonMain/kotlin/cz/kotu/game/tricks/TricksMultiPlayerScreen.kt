@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.russhwolf.settings.Settings
 import cz.kotu.game.tricks.model.TricksGameConfig
 import cz.kotu.game.tricks.model.TricksGameFacadeImpl
 import cz.kotu.game.tricks.model.TricksGamePhase
@@ -55,13 +56,27 @@ private data class LocalTricksGame(
 fun TricksMultiPlayerScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    settings: Settings? = null,
     animationDurationScale: Float = 1f,
 ) {
-    var game by remember { mutableStateOf(createLocalGame(generation = 0, playerCount = 4)) }
+    val preferences = settings ?: remember { Settings() }
+    var game by remember(preferences) {
+        mutableStateOf(
+            createLocalGame(
+                generation = 0,
+                playerCount = preferences.getIntOrNull(PLAYER_COUNT_KEY)
+                    ?.takeIf { it in 2..4 }
+                    ?: DEFAULT_PLAYER_COUNT,
+            ),
+        )
+    }
     var selectedPlayerId by remember { mutableStateOf(game.players.first().id) }
-    var showSideBySide by remember { mutableStateOf(false) }
+    var showSideBySide by remember(preferences) {
+        mutableStateOf(preferences.getBooleanOrNull(SHOW_SIDE_BY_SIDE_KEY) ?: false)
+    }
 
     fun startNewGame(playerCount: Int) {
+        preferences.putInt(PLAYER_COUNT_KEY, playerCount)
         val nextGame = createLocalGame(game.generation + 1, playerCount)
         game = nextGame
         selectedPlayerId = nextGame.players.first().id
@@ -134,7 +149,10 @@ fun TricksMultiPlayerScreen(
             listOf(false, true).forEachIndexed { index, sideBySide ->
                 SegmentedButton(
                     selected = sideBySide == showSideBySide,
-                    onClick = { showSideBySide = sideBySide },
+                    onClick = {
+                        showSideBySide = sideBySide
+                        preferences.putBoolean(SHOW_SIDE_BY_SIDE_KEY, sideBySide)
+                    },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
                 ) {
                     Text(
@@ -184,6 +202,10 @@ fun TricksMultiPlayerScreen(
         }
     }
 }
+
+private const val PLAYER_COUNT_KEY = "tricks_local_player_count"
+private const val SHOW_SIDE_BY_SIDE_KEY = "tricks_local_show_side_by_side"
+private const val DEFAULT_PLAYER_COUNT = 4
 
 @Composable
 private fun TricksPlayerPanel(

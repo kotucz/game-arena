@@ -137,7 +137,10 @@ fun App(
                     }
 
                     composable(TRICKS_LOCAL_ROUTE) {
-                        TricksMultiPlayerScreen(onBack = { navController.popBackStack() })
+                        TricksMultiPlayerScreen(
+                            onBack = { navController.popBackStack() },
+                            settings = settings,
+                        )
                     }
 
                     composable(DEBUG_ROUTE) {
