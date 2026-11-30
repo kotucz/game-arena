@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -878,11 +879,13 @@ private fun PlayerHandSection(
                     TricksCardView(
                         card = card,
                         modifier = with(sharedTransitionScope) {
-                            Modifier.sharedElement(
-                                sharedContentState = rememberSharedContentState(cardToken),
-                                animatedVisibilityScope = animatedVisibilityScope,
-                                boundsTransform = scaledBoundsTransform(animationDurationScale),
-                            )
+                            Modifier
+                                .sharedElement(
+                                    sharedContentState = rememberSharedContentState(cardToken),
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                    boundsTransform = scaledBoundsTransform(animationDurationScale),
+                                )
+                                .alpha(if (isPlayable) 1f else 0.45f)
                         },
                         isPlayable = isPlayable,
                         onClick = if (isPlayable) {

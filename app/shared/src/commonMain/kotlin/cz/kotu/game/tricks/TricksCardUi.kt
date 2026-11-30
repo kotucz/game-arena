@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -111,7 +110,6 @@ private fun TricksCardFace(
     Card(
         modifier = modifier
             .size(width = width, height = height)
-            .alpha(if (isPlayable) 1.0f else 0.45f)
             .border(
                 width = if (isSelected) 3.dp else 1.5.dp,
                 color = if (isSelected) MaterialTheme.colorScheme.primary else color.copy(alpha = 0.8f),
