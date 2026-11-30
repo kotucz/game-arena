@@ -10,6 +10,18 @@ data class OpponentPlayerView(
 )
 
 @Serializable
+data class PlayerGoalStatus(
+    val goal: TricksGoal,
+    val achieved: Boolean?,
+)
+
+@Serializable
+data class PlayerGoalsView(
+    val player: TricksPlayer,
+    val goals: List<PlayerGoalStatus>,
+)
+
+@Serializable
 data class TricksPlayerViewState(
     val myPlayer: TricksPlayer,
     val myHand: List<Card>,
@@ -20,6 +32,7 @@ data class TricksPlayerViewState(
     val trumpSuit: Suit?,
     val phase: TricksGamePhase,
     val legalPlays: Set<Card>,
+    val playerGoals: List<PlayerGoalsView> = emptyList(),
 ) {
     val isMyTurn: Boolean
         get() = phase is TricksGamePhase.PlayerTurn && phase.activePlayer == myPlayer.id

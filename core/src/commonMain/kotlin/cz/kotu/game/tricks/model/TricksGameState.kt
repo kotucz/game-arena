@@ -27,10 +27,55 @@ data class TricksGameState(
     val completedTricks: List<CompletedTrick> = emptyList(),
     val trumpSuit: Suit? = Suit.Trump,
     val phase: TricksGamePhase,
+    val goals: Map<TricksPlayerId, List<TricksGoal>> = emptyMap(),
 ) {
     fun tricksWon(playerId: TricksPlayerId): Int =
         completedTricks.count { it.winner == playerId }
 
     fun allTricksWon(): Map<TricksPlayerId, Int> =
         players.associate { it.id to tricksWon(it.id) }
+
+    fun goalAchieved(playerId: TricksPlayerId, goal: TricksGoal): Boolean? {
+        return when (goal) {
+            is TricksGoal.CaptureCard -> {
+                val capturedTrick = completedTricks.firstOrNull { completedTrick ->
+                    completedTrick.trick.plays.any { it.card == goal.card }
+                }
+                when {
+                    capturedTrick != null -> capturedTrick.winner == playerId
+                    phase is TricksGamePhase.GameOver -> false
+                    else -> null
+                }
+            }
+
+            is TricksGoal.TricksWon -> {
+                val won = tricksWon(playerId)
+                val handSize = hands[playerId]?.size ?: return null
+                val currentTrickStillToWin = currentTrick.plays.any { it.player == playerId }
+                val maximumPossible = won + handSize + if (currentTrickStillToWin) 1 else 0
+
+                when (goal.comparison) {
+                    TricksCountComparison.Exactly -> when {
+                        goal.count !in won..maximumPossible -> false
+                        phase is TricksGamePhase.GameOver -> true
+                        else -> null
+                    }
+
+                    TricksCountComparison.FewerThan -> when {
+                        won >= goal.count -> false
+                        maximumPossible < goal.count -> true
+                        phase is TricksGamePhase.GameOver -> goal.isAchievedBy(won)
+                        else -> null
+                    }
+
+                    TricksCountComparison.MoreThan -> when {
+                        won > goal.count -> true
+                        maximumPossible <= goal.count -> false
+                        phase is TricksGamePhase.GameOver -> goal.isAchievedBy(won)
+                        else -> null
+                    }
+                }
+            }
+        }
+    }
 }

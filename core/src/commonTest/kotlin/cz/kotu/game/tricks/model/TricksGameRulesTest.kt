@@ -119,6 +119,11 @@ class TricksGameRulesTest {
 
     @Test
     fun testDataSanitizationInPlayerViewState() {
+        val p1Goals = listOf(
+            TricksGoal.CaptureCard(Card(Suit.Green, Rank(6))),
+            TricksGoal.TricksWon(TricksCountComparison.Exactly, 1),
+        )
+        val p2Goals = listOf(TricksGoal.TricksWon(TricksCountComparison.MoreThan, 0))
         val state = TricksGameState(
             players = players,
             hands = mapOf(
@@ -129,6 +134,10 @@ class TricksGameRulesTest {
             completedTricks = emptyList(),
             trumpSuit = Suit.Trump,
             phase = TricksGamePhase.PlayerTurn(p1.id),
+            goals = mapOf(
+                p1.id to p1Goals,
+                p2.id to p2Goals,
+            ),
         )
 
         val p1View = TricksGameRules.toPlayerViewState(state, p1.id)
@@ -143,5 +152,147 @@ class TricksGameRulesTest {
         assertEquals(p2.id, bobView.player.id)
         assertEquals(2, bobView.cardCount)
         assertEquals(0, bobView.tricksWon)
+        assertEquals(p1Goals, p1View.playerGoals.first().goals.map { it.goal })
+        assertEquals(p2Goals, p1View.playerGoals.last().goals.map { it.goal })
+        assertEquals(p1View.playerGoals, TricksGameRules.toPlayerViewState(state, p2.id).playerGoals)
+    }
+
+    @Test
+    fun goalsAreResolvedAsSoonAsTheirOutcomeIsCertain() {
+        val capturedCard = Card(Suit.Blue, Rank(3))
+        val state = TricksGameState(
+            players = players,
+            hands = mapOf(
+                p1.id to listOf(Card(Suit.Blue, Rank(8))),
+                p2.id to listOf(capturedCard),
+            ),
+            phase = TricksGamePhase.PlayerTurn(p1.id),
+            goals = mapOf(
+                p1.id to listOf(
+                    TricksGoal.CaptureCard(capturedCard),
+                    TricksGoal.TricksWon(TricksCountComparison.Exactly, 1),
+                ),
+                p2.id to listOf(TricksGoal.TricksWon(TricksCountComparison.FewerThan, 1)),
+            ),
+        )
+
+        val afterP1 = TricksGameRules.playCard(state, p1.id, Card(Suit.Blue, Rank(8))).getOrThrow()
+        assertNull(afterP1.goalAchieved(p1.id, TricksGoal.CaptureCard(capturedCard)))
+        val finalState = TricksGameRules.playCard(afterP1, p2.id, capturedCard).getOrThrow()
+
+        assertEquals(true, finalState.goalAchieved(p1.id, TricksGoal.CaptureCard(capturedCard)))
+        assertEquals(true, finalState.goalAchieved(p2.id, TricksGoal.TricksWon(TricksCountComparison.FewerThan, 1)))
+        assertEquals(true, finalState.goalAchieved(p1.id, TricksGoal.TricksWon(TricksCountComparison.Exactly, 1)))
+        assertEquals(
+            false,
+            finalState.copy(
+                goals = mapOf(p1.id to listOf(TricksGoal.CaptureCard(Card(Suit.Green, Rank(1))))),
+            ).goalAchieved(p1.id, TricksGoal.CaptureCard(Card(Suit.Green, Rank(1)))),
+        )
+    }
+
+    @Test
+    fun captureGoalFailsWhenAnotherPlayerWinsTheCardTrick() {
+        val targetCard = Card(Suit.Blue, Rank(3))
+        val captureGoal = TricksGoal.CaptureCard(targetCard)
+        val state = TricksGameState(
+            players = players,
+            hands = mapOf(
+                p1.id to listOf(Card(Suit.Green, Rank(1))),
+                p2.id to listOf(Card(Suit.Yellow, Rank(1))),
+            ),
+            completedTricks = listOf(
+                CompletedTrick(
+                    trick = Trick(
+                        listOf(
+                            PlayedCard(p1.id, targetCard),
+                            PlayedCard(p2.id, Card(Suit.Blue, Rank(8))),
+                        ),
+                    ),
+                    winner = p2.id,
+                ),
+            ),
+            phase = TricksGamePhase.PlayerTurn(p2.id),
+            goals = mapOf(p1.id to listOf(captureGoal), p2.id to emptyList()),
+        )
+
+        assertEquals(false, state.goalAchieved(p1.id, captureGoal))
+        assertEquals(true, state.goalAchieved(p2.id, captureGoal))
+        val p1GoalStatus = TricksGameRules.toPlayerViewState(state, p1.id).playerGoals.first().goals.single()
+        assertEquals(false, p1GoalStatus.achieved)
+    }
+
+    @Test
+    fun tricksWonGoalsResolveEarlyWhenNoPossibleTrickCountCanChangeTheOutcome() {
+        val p1Goals = listOf(
+            TricksGoal.TricksWon(TricksCountComparison.Exactly, 3),
+            TricksGoal.TricksWon(TricksCountComparison.FewerThan, 3),
+            TricksGoal.TricksWon(TricksCountComparison.MoreThan, 2),
+        )
+        val p2Goals = listOf(
+            TricksGoal.TricksWon(TricksCountComparison.FewerThan, 1),
+            TricksGoal.TricksWon(TricksCountComparison.MoreThan, 0),
+        )
+        val state = TricksGameState(
+            players = players,
+            hands = mapOf(
+                p1.id to listOf(Card(Suit.Green, Rank(1)), Card(Suit.Yellow, Rank(1))),
+                p2.id to listOf(Card(Suit.Green, Rank(2)), Card(Suit.Yellow, Rank(2))),
+            ),
+            completedTricks = listOf(
+                CompletedTrick(
+                    trick = Trick(
+                        listOf(
+                            PlayedCard(p1.id, Card(Suit.Blue, Rank(3))),
+                            PlayedCard(p2.id, Card(Suit.Blue, Rank(8))),
+                        ),
+                    ),
+                    winner = p2.id,
+                ),
+            ),
+            phase = TricksGamePhase.PlayerTurn(p2.id),
+            goals = mapOf(p1.id to p1Goals, p2.id to p2Goals),
+        )
+
+        assertEquals(false, state.goalAchieved(p1.id, TricksGoal.TricksWon(TricksCountComparison.Exactly, 3)))
+        assertEquals(true, state.goalAchieved(p1.id, TricksGoal.TricksWon(TricksCountComparison.FewerThan, 3)))
+        assertEquals(false, state.goalAchieved(p1.id, TricksGoal.TricksWon(TricksCountComparison.MoreThan, 2)))
+        assertEquals(false, state.goalAchieved(p2.id, TricksGoal.TricksWon(TricksCountComparison.FewerThan, 1)))
+        assertEquals(true, state.goalAchieved(p2.id, TricksGoal.TricksWon(TricksCountComparison.MoreThan, 0)))
+        val p1GoalStatuses = TricksGameRules.toPlayerViewState(state, p1.id).playerGoals.first().goals
+        assertEquals(listOf(false, true, false), p1GoalStatuses.map { it.achieved })
+    }
+
+    @Test
+    fun playersCanHaveAnyNumberOfGoals() {
+        val goals: Map<TricksPlayerId, List<TricksGoal>> = mapOf(
+            p1.id to emptyList(),
+            p2.id to listOf(
+                TricksGoal.TricksWon(TricksCountComparison.Exactly, 0),
+                TricksGoal.CaptureCard(Card(Suit.Blue, Rank(1))),
+            ),
+        )
+
+        val state = TricksGameRules.initialGameState(
+            players = players,
+            config = TricksGameConfig(maxRank = 1, includeTrumpSuit = false),
+            deckShuffler = { it },
+            goals = goals,
+        )
+
+        assertEquals(goals, state.goals)
+        val view = TricksGameRules.toPlayerViewState(state, p1.id)
+        assertEquals(emptyList(), view.playerGoals.first().goals)
+        assertEquals(goals[p2.id], view.playerGoals.last().goals.map { it.goal })
+    }
+
+    @Test
+    fun tricksWonGoalsUseExactAndStrictComparisons() {
+        val oneTrick = 1
+        assertTrue(TricksGoal.TricksWon(TricksCountComparison.Exactly, 1).isAchievedBy(oneTrick))
+        assertTrue(TricksGoal.TricksWon(TricksCountComparison.FewerThan, 2).isAchievedBy(oneTrick))
+        assertTrue(TricksGoal.TricksWon(TricksCountComparison.MoreThan, 0).isAchievedBy(oneTrick))
+        assertFalse(TricksGoal.TricksWon(TricksCountComparison.FewerThan, 1).isAchievedBy(oneTrick))
+        assertFalse(TricksGoal.TricksWon(TricksCountComparison.MoreThan, 1).isAchievedBy(oneTrick))
     }
 }

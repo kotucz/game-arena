@@ -17,4 +17,12 @@
     <string name="tricks_local_title">Tricks · Local Multiplayer</string>
     <string name="tricks_player_count">Number of players</string>
     <string name="tricks_viewing_as">Viewing as</string>
+    <string name="tricks_goal_title">Player goals</string>
+    <string name="tricks_goal_capture_card">Capture the %1$s</string>
+    <string name="tricks_goal_tricks_exactly">Win exactly %1$d tricks</string>
+    <string name="tricks_goal_tricks_fewer_than">Win fewer than %1$d tricks</string>
+    <string name="tricks_goal_tricks_more_than">Win more than %1$d tricks</string>
+    <string name="tricks_goal_achieved">Goal achieved</string>
+    <string name="tricks_goal_not_achieved">Goal not achieved</string>
+    <string name="tricks_no_goals">No goals</string>
 </resources>

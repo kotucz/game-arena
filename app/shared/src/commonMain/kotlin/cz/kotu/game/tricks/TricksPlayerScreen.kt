@@ -18,12 +18,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,14 +59,25 @@ import cz.kotu.game.tricks.model.Card
 import cz.kotu.game.tricks.model.PlayedCard
 import cz.kotu.game.tricks.model.Suit
 import cz.kotu.game.tricks.model.Trick
+import cz.kotu.game.tricks.model.TricksCountComparison
 import cz.kotu.game.tricks.model.TricksGamePhase
+import cz.kotu.game.tricks.model.TricksGoal
 import cz.kotu.game.tricks.model.TricksPlayerId
+import cz.kotu.game.tricks.model.PlayerGoalsView
 import cz.kotu.game.tricks.model.TricksPlayerViewState
 import gamearena.app.shared.generated.resources.Res
 import gamearena.app.shared.generated.resources.tricks_current_trick
 import gamearena.app.shared.generated.resources.tricks_empty_trick
 import gamearena.app.shared.generated.resources.tricks_game_over
+import gamearena.app.shared.generated.resources.tricks_goal_achieved
+import gamearena.app.shared.generated.resources.tricks_goal_capture_card
+import gamearena.app.shared.generated.resources.tricks_goal_not_achieved
+import gamearena.app.shared.generated.resources.tricks_goal_title
+import gamearena.app.shared.generated.resources.tricks_goal_tricks_exactly
+import gamearena.app.shared.generated.resources.tricks_goal_tricks_fewer_than
+import gamearena.app.shared.generated.resources.tricks_goal_tricks_more_than
 import gamearena.app.shared.generated.resources.tricks_lead_suit
+import gamearena.app.shared.generated.resources.tricks_no_goals
 import gamearena.app.shared.generated.resources.tricks_no_trump
 import gamearena.app.shared.generated.resources.tricks_trick_won_by
 import gamearena.app.shared.generated.resources.tricks_tricks_won
@@ -357,6 +372,65 @@ private fun HeaderSection(
 }
 
 @Composable
+private fun PlayerGoalsSection(playerGoals: PlayerGoalsView) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(Res.string.tricks_goal_title),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        if (playerGoals.goals.isEmpty()) {
+            Text(
+                text = stringResource(Res.string.tricks_no_goals),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        } else {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                playerGoals.goals.forEach { goalStatus ->
+                    val description = when (val goal = goalStatus.goal) {
+                        is TricksGoal.CaptureCard -> stringResource(
+                            Res.string.tricks_goal_capture_card,
+                            goal.card.toString(),
+                        )
+
+                        is TricksGoal.TricksWon -> {
+                            val resource = when (goal.comparison) {
+                                TricksCountComparison.Exactly -> Res.string.tricks_goal_tricks_exactly
+                                TricksCountComparison.FewerThan -> Res.string.tricks_goal_tricks_fewer_than
+                                TricksCountComparison.MoreThan -> Res.string.tricks_goal_tricks_more_than
+                            }
+                            stringResource(resource, goal.count)
+                        }
+                    }
+                    val status = when (goalStatus.achieved) {
+                        true -> stringResource(Res.string.tricks_goal_achieved)
+                        false -> stringResource(Res.string.tricks_goal_not_achieved)
+                        null -> null
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(6.dp),
+                        color = when (goalStatus.achieved) {
+                            true -> MaterialTheme.colorScheme.primaryContainer
+                            false -> MaterialTheme.colorScheme.errorContainer
+                            null -> MaterialTheme.colorScheme.surface
+                        },
+                    ) {
+                        Text(
+                            text = listOfNotNull(description, status).joinToString(" · "),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun OpponentsSection(
     state: TricksPlayerViewState,
     cardTracker: TricksCardTracker,
@@ -364,53 +438,74 @@ private fun OpponentsSection(
     animatedVisibilityScope: AnimatedVisibilityScope,
     animationDurationScale: Float,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        state.opponents.forEach { opponent ->
-            val phase = state.phase
-            val isOpponentTurn = phase is TricksGamePhase.PlayerTurn &&
-                    phase.activePlayer == opponent.player.id
-
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = if (isOpponentTurn) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.border(
-                    width = if (isOpponentTurn) 2.dp else 1.dp,
-                    color = if (isOpponentTurn) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant,
-                    shape = RoundedCornerShape(8.dp),
-                ),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+        ) {
+            Row(
+                modifier = Modifier.height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = opponent.player.username,
-                        fontWeight = if (isOpponentTurn) FontWeight.Bold else FontWeight.Medium,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    OpponentMiniHand(
-                        playerId = opponent.player.id,
-                        cardCount = opponent.cardCount,
-                        cardTracker = cardTracker,
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = animatedVisibilityScope,
-                        animationDurationScale = animationDurationScale,
-                    )
-                    Text(
-                        text = "(${opponent.cardCount})",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "🏆 ${opponent.tricksWon}",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                state.playerGoals.forEach { playerGoals ->
+                    val player = playerGoals.player
+                    val isViewedPlayer = player.id == state.myPlayer.id
+                    val opponent = state.opponents.firstOrNull { it.player.id == player.id }
+                    val phase = state.phase
+                    val isActivePlayer = phase is TricksGamePhase.PlayerTurn && phase.activePlayer == player.id
+                    val tricksWon = opponent?.tricksWon
+                        ?: state.completedTricks.count { it.winner == player.id }
+
+                    Surface(
+                        modifier = Modifier
+                            .width(240.dp)
+                            .fillMaxHeight(),
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isActivePlayer) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(
+                            width = if (isActivePlayer) 2.dp else 1.dp,
+                            color = if (isActivePlayer) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = player.username,
+                                    fontWeight = if (isActivePlayer) FontWeight.Bold else FontWeight.Medium,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    text = stringResource(Res.string.tricks_tricks_won, tricksWon),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            PlayerGoalsSection(playerGoals)
+                            Spacer(modifier = Modifier.weight(1f))
+                            if (!isViewedPlayer && opponent != null) {
+                                OpponentMiniHand(
+                                    playerId = player.id,
+                                    cardCount = opponent.cardCount,
+                                    cardTracker = cardTracker,
+                                    sharedTransitionScope = sharedTransitionScope,
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                    animationDurationScale = animationDurationScale,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -428,7 +523,7 @@ private fun OpponentMiniHand(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier,
+        modifier = modifier.height(26.dp),
         horizontalArrangement = Arrangement.spacedBy((-11).dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
