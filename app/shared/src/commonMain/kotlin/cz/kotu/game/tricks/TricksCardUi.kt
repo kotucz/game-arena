@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,6 +31,8 @@ import androidx.compose.ui.unit.sp
 import cz.kotu.common.Flippable
 import cz.kotu.game.tricks.model.Card
 import cz.kotu.game.tricks.model.Suit
+import cz.kotu.game.tricks.model.TricksGoal
+import cz.kotu.game.tricks.model.TricksPlayerViewState
 
 fun suitColor(suit: Suit): Color = when (suit) {
     Suit.Blue -> Color(0xFF1976D2)
@@ -39,6 +42,16 @@ fun suitColor(suit: Suit): Color = when (suit) {
     Suit.Trump -> Color(0xFF263238)
 }
 
+internal fun TricksPlayerViewState.isGoalCard(card: Card): Boolean =
+    playerGoals.any { playerGoals ->
+        playerGoals.goals.any { goalStatus ->
+            when (val goal = goalStatus.goal) {
+                is TricksGoal.CaptureCard -> goal.card == card
+                is TricksGoal.TricksWon -> false
+            }
+        }
+    }
+
 @Composable
 fun TricksCardView(
     card: Card?,
@@ -47,6 +60,7 @@ fun TricksCardView(
     animateFlip: Boolean = false,
     isPlayable: Boolean = true,
     isSelected: Boolean = false,
+    isGoalCard: Boolean = false,
     width: Dp = 68.dp,
     height: Dp = 96.dp,
     flipDurationMillis: Int = 350,
@@ -63,6 +77,7 @@ fun TricksCardView(
             modifier = modifier,
             isPlayable = isPlayable,
             isSelected = isSelected,
+            isGoalCard = isGoalCard,
             width = width,
             height = height,
             onClick = onClick,
@@ -81,6 +96,7 @@ fun TricksCardView(
                 card = card,
                 isPlayable = isPlayable,
                 isSelected = isSelected,
+                isGoalCard = isGoalCard,
                 width = width,
                 height = height,
                 onClick = onClick,
@@ -100,6 +116,7 @@ private fun TricksCardFace(
     modifier: Modifier = Modifier,
     isPlayable: Boolean,
     isSelected: Boolean,
+    isGoalCard: Boolean,
     width: Dp,
     height: Dp,
     onClick: (() -> Unit)?,
@@ -120,7 +137,7 @@ private fun TricksCardFace(
                     Modifier.clickable(onClick = onClick)
                 } else {
                     Modifier
-                }
+                },
             ),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -132,7 +149,7 @@ private fun TricksCardFace(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(4.dp)
-                    .background(color.copy(alpha = 0.12f), shape = RoundedCornerShape(6.dp))
+                    .background(color.copy(alpha = 0.12f), shape = RoundedCornerShape(6.dp)),
             )
 
             Column(
@@ -161,6 +178,24 @@ private fun TricksCardFace(
                     fontSize = 12.sp,
                     color = color,
                 )
+            }
+
+            if (isGoalCard) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(16.dp)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "★",
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
             }
         }
     }

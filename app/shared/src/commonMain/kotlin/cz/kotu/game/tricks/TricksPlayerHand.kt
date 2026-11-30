@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
@@ -61,6 +61,7 @@ internal fun PlayerHandSection(
                                 .alpha(if (isPlayable) 1f else 0.45f)
                         },
                         isPlayable = isPlayable,
+                        isGoalCard = state.isGoalCard(card),
                         onClick = if (isPlayable) {
                             { onCardClick(card) }
                         } else null,

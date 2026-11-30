@@ -395,6 +395,7 @@ private fun TrickPlayerItem(
                 animateFlip = animateFlip,
                 isPlayable = false,
                 isSelected = isWinner,
+                isGoalCard = state.isGoalCard(play.card),
                 width = width,
                 height = height,
                 flipDurationMillis = animationDurationMillis(350, animationDurationScale),
