@@ -47,7 +47,6 @@ import gamearena.app.shared.generated.resources.Res
 import gamearena.app.shared.generated.resources.tricks_game_over
 import gamearena.app.shared.generated.resources.tricks_goal_achieved
 import gamearena.app.shared.generated.resources.tricks_goal_capture_card_prefix
-import gamearena.app.shared.generated.resources.tricks_goal_choose
 import gamearena.app.shared.generated.resources.tricks_goal_not_achieved
 import gamearena.app.shared.generated.resources.tricks_goal_selection_title
 import gamearena.app.shared.generated.resources.tricks_goal_title
@@ -67,31 +66,57 @@ internal fun GoalSelectionSection(
     state: TricksPlayerViewState,
     actionInProgress: Boolean,
     onSelectGoal: (TricksGoal) -> Unit,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    animationDurationScale: Float,
 ) {
-    val phase = state.phase as? TricksGamePhase.GoalSelection ?: return
-    val choosingPlayer = state.playerGoals.firstOrNull { it.player.id == phase.activePlayer }?.player
-    val isMySelection = phase.activePlayer == state.myPlayer.id
+    if (state.availableGoals.isEmpty()) return
+    val phase = state.phase as? TricksGamePhase.GoalSelection
+    val choosingPlayer = phase?.activePlayer?.let { activePlayer ->
+        state.playerGoals.firstOrNull { it.player.id == activePlayer }?.player
+    }
+    val isMySelection = phase?.activePlayer == state.myPlayer.id
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = stringResource(
-                    Res.string.tricks_goal_selection_title,
-                    choosingPlayer?.username ?: phase.activePlayer.value,
-                ),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
+            if (phase != null) {
+                Text(
+                    text = stringResource(
+                        Res.string.tricks_goal_selection_title,
+                        choosingPlayer?.username ?: phase.activePlayer.value,
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
             state.availableGoals.forEach { goal ->
-                Button(
-                    onClick = { onSelectGoal(goal) },
-                    enabled = isMySelection && !actionInProgress,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(Res.string.tricks_goal_choose, goalDescription(goal)))
+                with(sharedTransitionScope) {
+                    Button(
+                        onClick = { onSelectGoal(goal) },
+                        enabled = isMySelection && !actionInProgress,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .sharedElement(
+                                sharedContentState = rememberSharedContentState(goalTransitionKey(goal)),
+                                animatedVisibilityScope = animatedVisibilityScope,
+                                boundsTransform = scaledBoundsTransform(animationDurationScale),
+                            ),
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (goal is TricksGoal.CaptureCard) {
+                                Text(stringResource(Res.string.tricks_goal_capture_card_prefix))
+                                CaptureGoalCard(goal.card.suit, goal.card.rank, small = true)
+                            } else {
+                                Text(goalDescription(goal))
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -112,6 +137,8 @@ private fun goalDescription(goal: TricksGoal): String = when (goal) {
         stringResource(resource, goal.count)
     }
 }
+
+private fun goalTransitionKey(goal: TricksGoal): String = "tricks-goal-$goal"
 
 @Composable
 internal fun HeaderSection(state: TricksPlayerViewState) {
@@ -216,7 +243,12 @@ internal fun HeaderSection(state: TricksPlayerViewState) {
 }
 
 @Composable
-private fun PlayerGoalsSection(playerGoals: PlayerGoalsView) {
+private fun PlayerGoalsSection(
+    playerGoals: PlayerGoalsView,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    animationDurationScale: Float,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = stringResource(Res.string.tricks_goal_title),
@@ -249,7 +281,15 @@ private fun PlayerGoalsSection(playerGoals: PlayerGoalsView) {
                         null -> null
                     }
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = with(sharedTransitionScope) {
+                            Modifier
+                                .fillMaxWidth()
+                                .sharedElement(
+                                    sharedContentState = rememberSharedContentState(goalTransitionKey(goal)),
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                    boundsTransform = scaledBoundsTransform(animationDurationScale),
+                                )
+                        },
                         shape = RoundedCornerShape(6.dp),
                         color = when (goalStatus.achieved) {
                             true -> MaterialTheme.colorScheme.primaryContainer
@@ -267,7 +307,7 @@ private fun PlayerGoalsSection(playerGoals: PlayerGoalsView) {
                                     text = stringResource(Res.string.tricks_goal_capture_card_prefix),
                                     style = MaterialTheme.typography.bodySmall,
                                 )
-                                CaptureGoalCard(goal.card.suit, goal.card.rank)
+                                CaptureGoalCard(goal.card.suit, goal.card.rank, small = true)
                                 if (status != null) {
                                     Text("·", style = MaterialTheme.typography.bodySmall)
                                     Text(
@@ -277,11 +317,19 @@ private fun PlayerGoalsSection(playerGoals: PlayerGoalsView) {
                                 }
                             }
                         } else {
-                            Text(
-                                text = listOfNotNull(description, status).joinToString(" · "),
+                            Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = description.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                if (status != null) {
+                                    Text("· $status", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                         }
                     }
                 }
@@ -291,13 +339,16 @@ private fun PlayerGoalsSection(playerGoals: PlayerGoalsView) {
 }
 
 @Composable
-private fun CaptureGoalCard(suit: Suit, rank: Rank) {
+private fun CaptureGoalCard(suit: Suit, rank: Rank, small: Boolean = false) {
     val color = suitColor(suit)
     Surface(
-        modifier = Modifier.size(width = 28.dp, height = 36.dp),
+        modifier = Modifier.size(
+            width = if (small) 20.dp else 28.dp,
+            height = if (small) 26.dp else 36.dp,
+        ),
         shape = RoundedCornerShape(5.dp),
-        color = color.copy(alpha = 0.1f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.75f)),
+        color = if (small) MaterialTheme.colorScheme.surface else color.copy(alpha = 0.1f),
+        border = BorderStroke(1.dp, if (small) color else color.copy(alpha = 0.75f)),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Column(
@@ -306,8 +357,8 @@ private fun CaptureGoalCard(suit: Suit, rank: Rank) {
             ) {
                 Text(
                     text = rank.value.toString(),
-                    color = color,
-                    fontSize = 14.sp,
+                    color = if (small) MaterialTheme.colorScheme.onSurface else color,
+                    fontSize = if (small) 11.sp else 14.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Box(
@@ -327,6 +378,7 @@ internal fun OpponentsSection(
     state: TricksPlayerViewState,
     cardTracker: TricksCardTracker,
     sharedTransitionScope: SharedTransitionScope,
+    goalAnimatedVisibilityScope: AnimatedVisibilityScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     animationDurationScale: Float,
 ) {
@@ -384,7 +436,12 @@ internal fun OpponentsSection(
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
-                            PlayerGoalsSection(playerGoals)
+                            PlayerGoalsSection(
+                                playerGoals = playerGoals,
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = goalAnimatedVisibilityScope,
+                                animationDurationScale = animationDurationScale,
+                            )
                             Spacer(modifier = Modifier.weight(1f))
                             if (!isViewedPlayer && opponent != null) {
                                 OpponentMiniHand(

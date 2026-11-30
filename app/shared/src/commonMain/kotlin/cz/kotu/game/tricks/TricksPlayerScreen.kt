@@ -28,9 +28,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cz.kotu.game.tricks.model.PlayerGoalStatus
+import cz.kotu.game.tricks.model.PlayerGoalsView
+import cz.kotu.game.tricks.model.TricksGamePhase
+import cz.kotu.game.tricks.model.TricksGoal
+import cz.kotu.game.tricks.model.TricksPlayerId
 import cz.kotu.game.tricks.model.TricksPlayerViewState
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
+
+private data class GoalPresentationState(
+    val availableGoals: List<TricksGoal>,
+    val assignedGoals: Map<TricksPlayerId, List<TricksGoal>>,
+    val selectionPhase: TricksGamePhase.GoalSelection?,
+)
 
 /**
  * @param animationDurationScale multiplier for animation durations; values above 1 slow them down for debugging.
@@ -99,25 +110,69 @@ fun TricksPlayerScreen(
             ) {
                 HeaderSection(state = state)
 
-                GoalSelectionSection(
-                    state = state,
-                    actionInProgress = viewModel.actionInProgress,
-                    onSelectGoal = viewModel::chooseGoal,
+                val currentGoalPresentation = GoalPresentationState(
+                    availableGoals = state.availableGoals,
+                    assignedGoals = state.playerGoals.associate { playerGoals ->
+                        playerGoals.player.id to playerGoals.goals.map { it.goal }
+                    },
+                    selectionPhase = state.phase as? TricksGamePhase.GoalSelection,
                 )
+                AnimatedContent(
+                    targetState = currentGoalPresentation,
+                    transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                    label = "goal assignment",
+                ) { goalPresentation ->
+                    val goalAnimatedVisibilityScope = this
+                    val goalState = state.copy(
+                        availableGoals = goalPresentation.availableGoals,
+                        phase = goalPresentation.selectionPhase ?: state.phase,
+                        playerGoals = state.playerGoals.map { currentPlayerGoals ->
+                            PlayerGoalsView(
+                                player = currentPlayerGoals.player,
+                                goals = goalPresentation.assignedGoals[currentPlayerGoals.player.id]
+                                    .orEmpty()
+                                    .map { goal ->
+                                        PlayerGoalStatus(
+                                            goal = goal,
+                                            achieved = currentPlayerGoals.goals
+                                                .firstOrNull { it.goal == goal }
+                                                ?.achieved,
+                                        )
+                                    },
+                            )
+                        },
+                    )
 
-                if (state.opponents.isNotEmpty()) {
-                    AnimatedContent(
-                        targetState = state.opponents,
-                        transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-                        label = "opponent cards",
-                    ) { opponents ->
-                        OpponentsSection(
-                            state = state.copy(opponents = opponents),
-                            cardTracker = cardTracker,
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        GoalSelectionSection(
+                            state = goalState,
+                            actionInProgress = viewModel.actionInProgress ||
+                                    goalPresentation != currentGoalPresentation,
+                            onSelectGoal = viewModel::chooseGoal,
                             sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = this,
+                            animatedVisibilityScope = goalAnimatedVisibilityScope,
                             animationDurationScale = animationDurationScale,
                         )
+
+                        if (state.opponents.isNotEmpty()) {
+                            AnimatedContent(
+                                targetState = state.opponents,
+                                transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                                label = "opponent cards",
+                            ) { opponents ->
+                                OpponentsSection(
+                                    state = goalState.copy(opponents = opponents),
+                                    cardTracker = cardTracker,
+                                    sharedTransitionScope = sharedTransitionScope,
+                                    goalAnimatedVisibilityScope = goalAnimatedVisibilityScope,
+                                    animatedVisibilityScope = this,
+                                    animationDurationScale = animationDurationScale,
+                                )
+                            }
+                        }
                     }
                 }
 
