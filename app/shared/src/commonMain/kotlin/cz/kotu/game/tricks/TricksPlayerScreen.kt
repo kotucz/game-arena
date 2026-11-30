@@ -147,16 +147,6 @@ fun TricksPlayerScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        GoalSelectionSection(
-                            state = goalState,
-                            actionInProgress = viewModel.actionInProgress ||
-                                    goalPresentation != currentGoalPresentation,
-                            onSelectGoal = viewModel::chooseGoal,
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = goalAnimatedVisibilityScope,
-                            animationDurationScale = animationDurationScale,
-                        )
-
                         if (state.opponents.isNotEmpty()) {
                             AnimatedContent(
                                 targetState = state.opponents,
@@ -173,6 +163,16 @@ fun TricksPlayerScreen(
                                 )
                             }
                         }
+
+                        GoalSelectionSection(
+                            state = goalState,
+                            actionInProgress = viewModel.actionInProgress ||
+                                    goalPresentation != currentGoalPresentation,
+                            onSelectGoal = viewModel::chooseGoal,
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = goalAnimatedVisibilityScope,
+                            animationDurationScale = animationDurationScale,
+                        )
                     }
                 }
 

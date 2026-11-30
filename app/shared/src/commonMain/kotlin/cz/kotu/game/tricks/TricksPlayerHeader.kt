@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cz.kotu.game.tricks.model.PlayerGoalsView
+import cz.kotu.game.tricks.model.PlayerGoalStatus
 import cz.kotu.game.tricks.model.Rank
 import cz.kotu.game.tricks.model.Suit
 import cz.kotu.game.tricks.model.TricksCountComparison
@@ -245,6 +246,7 @@ internal fun HeaderSection(state: TricksPlayerViewState) {
 @Composable
 private fun PlayerGoalsSection(
     playerGoals: PlayerGoalsView,
+    goalSlotCount: Int,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     animationDurationScale: Float,
@@ -255,83 +257,103 @@ private fun PlayerGoalsSection(
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
         )
-        if (playerGoals.goals.isEmpty()) {
-            Text(
-                text = stringResource(Res.string.tricks_no_goals),
-                style = MaterialTheme.typography.bodySmall,
-            )
+        repeat(goalSlotCount) { index ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp),
+            ) {
+                val goalStatus = playerGoals.goals.getOrNull(index)
+                if (goalStatus != null) {
+                    PlayerGoalChip(
+                        goalStatus = goalStatus,
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        animationDurationScale = animationDurationScale,
+                    )
+                } else if (index == 0 && playerGoals.goals.isEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.tricks_no_goals),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerGoalChip(
+    goalStatus: PlayerGoalStatus,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    animationDurationScale: Float,
+) {
+    val goal = goalStatus.goal
+    val description = when (goal) {
+        is TricksGoal.CaptureCard -> null
+        is TricksGoal.TricksWon -> {
+            val resource = when (goal.comparison) {
+                TricksCountComparison.Exactly -> Res.string.tricks_goal_tricks_exactly
+                TricksCountComparison.FewerThan -> Res.string.tricks_goal_tricks_fewer_than
+                TricksCountComparison.MoreThan -> Res.string.tricks_goal_tricks_more_than
+            }
+            stringResource(resource, goal.count)
+        }
+    }
+    val status = when (goalStatus.achieved) {
+        true -> stringResource(Res.string.tricks_goal_achieved)
+        false -> stringResource(Res.string.tricks_goal_not_achieved)
+        null -> null
+    }
+    Surface(
+        modifier = with(sharedTransitionScope) {
+            Modifier
+                .fillMaxWidth()
+                .sharedElement(
+                    sharedContentState = rememberSharedContentState(goalTransitionKey(goal)),
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    boundsTransform = scaledBoundsTransform(animationDurationScale),
+                )
+        },
+        shape = RoundedCornerShape(6.dp),
+        color = when (goalStatus.achieved) {
+            true -> MaterialTheme.colorScheme.primaryContainer
+            false -> MaterialTheme.colorScheme.errorContainer
+            null -> MaterialTheme.colorScheme.surface
+        },
+    ) {
+        if (goal is TricksGoal.CaptureCard) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(Res.string.tricks_goal_capture_card_prefix),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                CaptureGoalCard(goal.card.suit, goal.card.rank, small = true)
+                if (status != null) {
+                    Text("·", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = status,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                playerGoals.goals.forEach { goalStatus ->
-                    val goal = goalStatus.goal
-                    val description = when (goal) {
-                        is TricksGoal.CaptureCard -> null
-                        is TricksGoal.TricksWon -> {
-                            val resource = when (goal.comparison) {
-                                TricksCountComparison.Exactly -> Res.string.tricks_goal_tricks_exactly
-                                TricksCountComparison.FewerThan -> Res.string.tricks_goal_tricks_fewer_than
-                                TricksCountComparison.MoreThan -> Res.string.tricks_goal_tricks_more_than
-                            }
-                            stringResource(resource, goal.count)
-                        }
-                    }
-                    val status = when (goalStatus.achieved) {
-                        true -> stringResource(Res.string.tricks_goal_achieved)
-                        false -> stringResource(Res.string.tricks_goal_not_achieved)
-                        null -> null
-                    }
-                    Surface(
-                        modifier = with(sharedTransitionScope) {
-                            Modifier
-                                .fillMaxWidth()
-                                .sharedElement(
-                                    sharedContentState = rememberSharedContentState(goalTransitionKey(goal)),
-                                    animatedVisibilityScope = animatedVisibilityScope,
-                                    boundsTransform = scaledBoundsTransform(animationDurationScale),
-                                )
-                        },
-                        shape = RoundedCornerShape(6.dp),
-                        color = when (goalStatus.achieved) {
-                            true -> MaterialTheme.colorScheme.primaryContainer
-                            false -> MaterialTheme.colorScheme.errorContainer
-                            null -> MaterialTheme.colorScheme.surface
-                        },
-                    ) {
-                        if (goal is TricksGoal.CaptureCard) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.tricks_goal_capture_card_prefix),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                                CaptureGoalCard(goal.card.suit, goal.card.rank, small = true)
-                                if (status != null) {
-                                    Text("·", style = MaterialTheme.typography.bodySmall)
-                                    Text(
-                                        text = status,
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                }
-                            }
-                        } else {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = description.orEmpty(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                                if (status != null) {
-                                    Text("· $status", style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        }
-                    }
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = description.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (status != null) {
+                    Text("· $status", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -382,6 +404,14 @@ internal fun OpponentsSection(
     animatedVisibilityScope: AnimatedVisibilityScope,
     animationDurationScale: Float,
 ) {
+    val playerCount = state.playerGoals.size
+    val assignedGoalCount = state.playerGoals.sumOf { it.goals.size }
+    val totalGoalCount = state.availableGoals.size + assignedGoalCount
+    val goalSlotCount = maxOf(
+        state.playerGoals.maxOfOrNull { it.goals.size } ?: 0,
+        if (playerCount == 0) 0 else (totalGoalCount + playerCount - 1) / playerCount,
+    )
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -438,6 +468,7 @@ internal fun OpponentsSection(
                             }
                             PlayerGoalsSection(
                                 playerGoals = playerGoals,
+                                goalSlotCount = goalSlotCount,
                                 sharedTransitionScope = sharedTransitionScope,
                                 animatedVisibilityScope = goalAnimatedVisibilityScope,
                                 animationDurationScale = animationDurationScale,
