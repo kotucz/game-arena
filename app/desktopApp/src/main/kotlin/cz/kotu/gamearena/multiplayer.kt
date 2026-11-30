@@ -24,7 +24,9 @@ fun main() = application {
         onCloseRequest = ::exitApplication,
         title = "Game Arena - Tricks Local Multiplayer",
     ) {
+        val appComponent = remember { AppComponent::class.create() }
         TricksMultiPlayerScreen(
+            appComponent = appComponent,
             onBack = {},
         )
     }
