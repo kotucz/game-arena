@@ -33,21 +33,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cz.kotu.game.tricks.model.PlayerGoalsView
+import cz.kotu.game.tricks.model.Rank
+import cz.kotu.game.tricks.model.Suit
 import cz.kotu.game.tricks.model.TricksCountComparison
 import cz.kotu.game.tricks.model.TricksGamePhase
 import cz.kotu.game.tricks.model.TricksGoal
 import cz.kotu.game.tricks.model.TricksPlayerId
 import cz.kotu.game.tricks.model.TricksPlayerViewState
 import gamearena.app.shared.generated.resources.Res
+import gamearena.app.shared.generated.resources.tricks_game_over
 import gamearena.app.shared.generated.resources.tricks_goal_achieved
-import gamearena.app.shared.generated.resources.tricks_goal_capture_card
+import gamearena.app.shared.generated.resources.tricks_goal_capture_card_prefix
 import gamearena.app.shared.generated.resources.tricks_goal_not_achieved
 import gamearena.app.shared.generated.resources.tricks_goal_title
 import gamearena.app.shared.generated.resources.tricks_goal_tricks_exactly
 import gamearena.app.shared.generated.resources.tricks_goal_tricks_fewer_than
 import gamearena.app.shared.generated.resources.tricks_goal_tricks_more_than
-import gamearena.app.shared.generated.resources.tricks_game_over
 import gamearena.app.shared.generated.resources.tricks_no_goals
 import gamearena.app.shared.generated.resources.tricks_no_trump
 import gamearena.app.shared.generated.resources.tricks_tricks_won
@@ -170,12 +173,9 @@ private fun PlayerGoalsSection(playerGoals: PlayerGoalsView) {
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 playerGoals.goals.forEach { goalStatus ->
-                    val description = when (val goal = goalStatus.goal) {
-                        is TricksGoal.CaptureCard -> stringResource(
-                            Res.string.tricks_goal_capture_card,
-                            goal.card.toString(),
-                        )
-
+                    val goal = goalStatus.goal
+                    val description = when (goal) {
+                        is TricksGoal.CaptureCard -> null
                         is TricksGoal.TricksWon -> {
                             val resource = when (goal.comparison) {
                                 TricksCountComparison.Exactly -> Res.string.tricks_goal_tricks_exactly
@@ -199,14 +199,65 @@ private fun PlayerGoalsSection(playerGoals: PlayerGoalsView) {
                             null -> MaterialTheme.colorScheme.surface
                         },
                     ) {
-                        Text(
-                            text = listOfNotNull(description, status).joinToString(" · "),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        if (goal is TricksGoal.CaptureCard) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.tricks_goal_capture_card_prefix),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                CaptureGoalCard(goal.card.suit, goal.card.rank)
+                                if (status != null) {
+                                    Text("·", style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        text = status,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = listOfNotNull(description, status).joinToString(" · "),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CaptureGoalCard(suit: Suit, rank: Rank) {
+    val color = suitColor(suit)
+    Surface(
+        modifier = Modifier.size(width = 28.dp, height = 36.dp),
+        shape = RoundedCornerShape(5.dp),
+        color = color.copy(alpha = 0.1f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.75f)),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = rank.value.toString(),
+                color = color,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Box(
+                modifier = Modifier
+                    .padding(top = 1.dp)
+                    .size(4.dp)
+                    .clip(CircleShape)
+                    .background(color),
+            )
         }
     }
 }
