@@ -32,6 +32,7 @@ data class TricksPlayerViewState(
     val trumpSuit: Suit?,
     val phase: TricksGamePhase,
     val legalPlays: Set<Card>,
+    val availableGoals: List<TricksGoal> = emptyList(),
     val playerGoals: List<PlayerGoalsView> = emptyList(),
 ) {
     val isMyTurn: Boolean

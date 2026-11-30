@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -46,7 +47,9 @@ import gamearena.app.shared.generated.resources.Res
 import gamearena.app.shared.generated.resources.tricks_game_over
 import gamearena.app.shared.generated.resources.tricks_goal_achieved
 import gamearena.app.shared.generated.resources.tricks_goal_capture_card_prefix
+import gamearena.app.shared.generated.resources.tricks_goal_choose
 import gamearena.app.shared.generated.resources.tricks_goal_not_achieved
+import gamearena.app.shared.generated.resources.tricks_goal_selection_title
 import gamearena.app.shared.generated.resources.tricks_goal_title
 import gamearena.app.shared.generated.resources.tricks_goal_tricks_exactly
 import gamearena.app.shared.generated.resources.tricks_goal_tricks_fewer_than
@@ -58,6 +61,57 @@ import gamearena.app.shared.generated.resources.tricks_trump
 import gamearena.app.shared.generated.resources.tricks_waiting_for_turn
 import gamearena.app.shared.generated.resources.tricks_your_turn
 import org.jetbrains.compose.resources.stringResource
+
+@Composable
+internal fun GoalSelectionSection(
+    state: TricksPlayerViewState,
+    actionInProgress: Boolean,
+    onSelectGoal: (TricksGoal) -> Unit,
+) {
+    val phase = state.phase as? TricksGamePhase.GoalSelection ?: return
+    val choosingPlayer = state.playerGoals.firstOrNull { it.player.id == phase.activePlayer }?.player
+    val isMySelection = phase.activePlayer == state.myPlayer.id
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(
+                    Res.string.tricks_goal_selection_title,
+                    choosingPlayer?.username ?: phase.activePlayer.value,
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            state.availableGoals.forEach { goal ->
+                Button(
+                    onClick = { onSelectGoal(goal) },
+                    enabled = isMySelection && !actionInProgress,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(Res.string.tricks_goal_choose, goalDescription(goal)))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun goalDescription(goal: TricksGoal): String = when (goal) {
+    is TricksGoal.CaptureCard ->
+        "${stringResource(Res.string.tricks_goal_capture_card_prefix)} ${goal.card.suit.label} ${goal.card.rank}"
+
+    is TricksGoal.TricksWon -> {
+        val resource = when (goal.comparison) {
+            TricksCountComparison.Exactly -> Res.string.tricks_goal_tricks_exactly
+            TricksCountComparison.FewerThan -> Res.string.tricks_goal_tricks_fewer_than
+            TricksCountComparison.MoreThan -> Res.string.tricks_goal_tricks_more_than
+        }
+        stringResource(resource, goal.count)
+    }
+}
 
 @Composable
 internal fun HeaderSection(state: TricksPlayerViewState) {
@@ -125,13 +179,15 @@ internal fun HeaderSection(state: TricksPlayerViewState) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val statusText = when (val phase = state.phase) {
+                    is TricksGamePhase.GoalSelection -> null
                     is TricksGamePhase.PlayerTurn -> {
                         if (phase.activePlayer == state.myPlayer.id) {
                             stringResource(Res.string.tricks_your_turn)
                         } else {
                             val activeName =
-                                state.opponents.firstOrNull { it.player.id == phase.activePlayer }?.player?.username
-                                    ?: phase.activePlayer.value
+                                state.opponents.firstOrNull {
+                                    it.player.id == phase.activePlayer
+                                }?.player?.username ?: phase.activePlayer.value
                             stringResource(Res.string.tricks_waiting_for_turn, activeName)
                         }
                     }
@@ -139,12 +195,14 @@ internal fun HeaderSection(state: TricksPlayerViewState) {
                     is TricksGamePhase.GameOver -> stringResource(Res.string.tricks_game_over)
                 }
 
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (state.isMyTurn) FontWeight.Bold else FontWeight.Normal,
-                    color = if (state.isMyTurn) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (statusText != null) {
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (state.isMyTurn) FontWeight.Bold else FontWeight.Normal,
+                        color = if (state.isMyTurn) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
                 val myTricksWon = state.completedTricks.count { it.winner == state.myPlayer.id }
                 Text(

@@ -1,7 +1,5 @@
 package cz.kotu.game.tricks.model
 
-import kotlin.random.Random
-
 object TricksGameRules {
 
     fun generateDeck(config: TricksGameConfig): List<Card> {
@@ -87,18 +85,28 @@ object TricksGameRules {
         deckShuffler: (List<Card>) -> List<Card> = { it.shuffled() },
         startingPlayerId: TricksPlayerId? = null,
         goals: Map<TricksPlayerId, List<TricksGoal>>? = null,
+        goalPoolShuffler: (List<TricksGoal>) -> List<TricksGoal> = { it.shuffled() },
     ): TricksGameState {
         require(players.size >= 2) { "At least 2 players required" }
         val deck = generateDeck(config)
         val shuffled = deckShuffler(deck)
         val hands = dealHands(players, shuffled)
-        val playerGoals = goals ?: generateGoals(players, hands)
+        val starter = startingPlayerId ?: players.first().id
+        require(players.any { it.id == starter }) { "Starting player must be in the game" }
+        val playerGoals = goals ?: players.associate { it.id to emptyList() }
         require(playerGoals.keys == players.map { it.id }.toSet()) {
             "Goals must be assigned to every player in the game"
         }
-
-        // Starting player: highest trump holder, or provided starter, or first player
-        val starter = startingPlayerId ?: players.first().id
+        val availableGoals = if (goals == null) {
+            generateGoals(players, hands, goalPoolShuffler)
+        } else {
+            emptyList()
+        }
+        val phase = if (availableGoals.isEmpty()) {
+            TricksGamePhase.PlayerTurn(starter)
+        } else {
+            TricksGamePhase.GoalSelection(activePlayer = starter, startingPlayer = starter)
+        }
 
         return TricksGameState(
             players = players,
@@ -106,8 +114,42 @@ object TricksGameRules {
             currentTrick = Trick(),
             completedTricks = emptyList(),
             trumpSuit = config.trumpSuit,
-            phase = TricksGamePhase.PlayerTurn(starter),
+            phase = phase,
             goals = playerGoals,
+            availableGoals = availableGoals,
+        )
+    }
+
+    fun chooseGoal(
+        state: TricksGameState,
+        playerId: TricksPlayerId,
+        goal: TricksGoal,
+    ): Result<TricksGameState> {
+        val selection = state.phase as? TricksGamePhase.GoalSelection
+            ?: return Result.failure(IllegalStateException("Game is not in the goal selection phase"))
+        if (selection.activePlayer != playerId) {
+            return Result.failure(IllegalArgumentException("Not your turn to choose a goal"))
+        }
+        if (goal !in state.availableGoals) {
+            return Result.failure(IllegalArgumentException("Goal is no longer available"))
+        }
+
+        val remainingGoals = state.availableGoals.toMutableList().apply { remove(goal) }
+        val assignedGoals = state.goals + (playerId to (state.goals[playerId].orEmpty() + goal))
+        val nextPhase = if (remainingGoals.isEmpty()) {
+            TricksGamePhase.PlayerTurn(selection.startingPlayer)
+        } else {
+            val currentIndex = state.players.indexOfFirst { it.id == playerId }
+            val nextPlayer = state.players[(currentIndex + 1) % state.players.size].id
+            selection.copy(activePlayer = nextPlayer)
+        }
+
+        return Result.success(
+            state.copy(
+                goals = assignedGoals,
+                availableGoals = remainingGoals,
+                phase = nextPhase,
+            ),
         )
     }
 
@@ -193,6 +235,7 @@ object TricksGameRules {
             trumpSuit = state.trumpSuit,
             phase = state.phase,
             legalPlays = legalPlays(state, playerId),
+            availableGoals = state.availableGoals,
             playerGoals = state.players.map { player ->
                 PlayerGoalsView(
                     player = player,
@@ -207,47 +250,26 @@ object TricksGameRules {
     private fun generateGoals(
         players: List<TricksPlayer>,
         hands: Map<TricksPlayerId, List<Card>>,
-    ): Map<TricksPlayerId, List<TricksGoal>> {
+        goalPoolShuffler: (List<TricksGoal>) -> List<TricksGoal>,
+    ): List<TricksGoal> {
         val totalTricks = hands.values.minOfOrNull { it.size } ?: 0
-        return players.associate { player ->
-            val cardsToCapture = hands.asSequence()
-                .filter { (playerId, _) -> playerId != player.id }
-                .flatMap { (_, hand) -> hand.asSequence() }
-                .toList()
-            val playerGoals: List<TricksGoal> = List(Random.nextInt(1, 4)) {
-                if (totalTricks > 0 && cardsToCapture.isNotEmpty() && Random.nextBoolean()) {
-                    TricksGoal.CaptureCard(cardsToCapture.random())
-                } else {
-                    randomTricksWonGoal(totalTricks)
-                }
+        val candidates = buildList {
+            hands.values.flatten().distinct().forEach { card ->
+                add(TricksGoal.CaptureCard(card))
             }
-            player.id to playerGoals
-        }
-    }
-
-    private fun randomTricksWonGoal(totalTricks: Int): TricksGoal.TricksWon {
-        val possibleGoals = buildList {
-            add(
-                TricksGoal.TricksWon(
-                    comparison = TricksCountComparison.Exactly,
-                    count = Random.nextInt(totalTricks + 1),
-                ),
-            )
-            if (totalTricks > 0) {
-                add(
-                    TricksGoal.TricksWon(
-                        comparison = TricksCountComparison.FewerThan,
-                        count = Random.nextInt(1, totalTricks + 1),
-                    ),
-                )
-                add(
-                    TricksGoal.TricksWon(
-                        comparison = TricksCountComparison.MoreThan,
-                        count = Random.nextInt(totalTricks),
-                    ),
-                )
+            add(TricksGoal.TricksWon(TricksCountComparison.Exactly, 0))
+            for (count in 1..totalTricks) {
+                add(TricksGoal.TricksWon(TricksCountComparison.Exactly, count))
+                add(TricksGoal.TricksWon(TricksCountComparison.FewerThan, count))
+            }
+            for (count in 0 until totalTricks) {
+                add(TricksGoal.TricksWon(TricksCountComparison.MoreThan, count))
             }
         }
-        return possibleGoals.random()
+        val goalCount = players.size * GOALS_PER_PLAYER
+        require(candidates.size >= goalCount) { "Not enough distinct goals to distribute" }
+        return goalPoolShuffler(candidates).take(goalCount)
     }
 }
+
+private const val GOALS_PER_PLAYER = 2

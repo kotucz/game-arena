@@ -99,6 +99,12 @@ fun TricksPlayerScreen(
             ) {
                 HeaderSection(state = state)
 
+                GoalSelectionSection(
+                    state = state,
+                    actionInProgress = viewModel.actionInProgress,
+                    onSelectGoal = viewModel::chooseGoal,
+                )
+
                 if (state.opponents.isNotEmpty()) {
                     AnimatedContent(
                         targetState = state.opponents,

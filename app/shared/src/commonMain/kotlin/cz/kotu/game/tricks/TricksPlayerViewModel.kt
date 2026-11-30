@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.kotu.game.tricks.model.Card
+import cz.kotu.game.tricks.model.TricksGoal
 import cz.kotu.game.tricks.model.TricksPlayer
 import cz.kotu.game.tricks.model.TricksPlayerFacade
 import cz.kotu.game.tricks.model.TricksPlayerViewState
@@ -41,6 +42,19 @@ class TricksPlayerViewModel(
             val result = gameFacade.playCard(card)
             result.onFailure { error ->
                 errorMessage = error.message ?: "Failed to play card"
+            }
+            actionInProgress = false
+        }
+    }
+
+    fun chooseGoal(goal: TricksGoal) {
+        if (actionInProgress) return
+        errorMessage = null
+        viewModelScope.launch {
+            actionInProgress = true
+            val result = gameFacade.chooseGoal(goal)
+            result.onFailure { error ->
+                errorMessage = error.message ?: "Failed to choose goal"
             }
             actionInProgress = false
         }

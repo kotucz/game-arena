@@ -25,4 +25,8 @@
     <string name="tricks_goal_achieved">Goal achieved</string>
     <string name="tricks_goal_not_achieved">Goal not achieved</string>
     <string name="tricks_no_goals">No goals</string>
+    <string name="tricks_goal_selection_title">Available goals · %1$s chooses one</string>
+    <string name="tricks_goal_selection_your_turn">Choose one shared goal</string>
+    <string name="tricks_goal_selection_waiting">Waiting for %1$s to choose a goal</string>
+    <string name="tricks_goal_choose">Choose · %1$s</string>
 </resources>

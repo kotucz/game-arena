@@ -49,4 +49,20 @@ class TricksGameFacadeImplTest {
         assertTrue(finalState.phase is TricksGamePhase.GameOver)
         assertEquals(1, (finalState.phase as TricksGamePhase.GameOver).tricksWon[p2.id])
     }
+
+    @Test
+    fun facadeDistributesGoalsBeforeAllowingTrickTaking() = runTest {
+        val facade = TricksGameFacadeImpl(
+            players = players,
+            config = TricksGameConfig(maxRank = 1, includeTrumpSuit = false),
+            deckShuffler = { it },
+            goalPoolShuffler = { it },
+        )
+        val p1Adapter = TricksPlayerGameAdapter(p1, facade)
+        val firstGoal = facade.gameState.value.availableGoals.first()
+
+        assertTrue(p1Adapter.chooseGoal(firstGoal).isSuccess)
+        assertEquals(TricksGamePhase.GoalSelection(p2.id, p1.id), facade.gameState.value.phase)
+        assertTrue(p1Adapter.playCard(facade.gameState.value.hands.getValue(p1.id).first()).isFailure)
+    }
 }

@@ -287,6 +287,38 @@ class TricksGameRulesTest {
     }
 
     @Test
+    fun playersChooseSharedGoalsInTurnBeforeTrickTakingStarts() {
+        var state = TricksGameRules.initialGameState(
+            players = players,
+            config = TricksGameConfig(maxRank = 1, includeTrumpSuit = false),
+            deckShuffler = { it },
+            goalPoolShuffler = { it },
+        )
+        val initialGoals = state.availableGoals
+
+        assertEquals(4, initialGoals.size)
+        assertTrue(state.phase is TricksGamePhase.GoalSelection)
+        assertEquals(initialGoals, TricksGameRules.toPlayerViewState(state, p1.id).availableGoals)
+        assertEquals(initialGoals, TricksGameRules.toPlayerViewState(state, p2.id).availableGoals)
+        assertTrue(TricksGameRules.chooseGoal(state, p2.id, initialGoals.first()).isFailure)
+
+        state = TricksGameRules.chooseGoal(state, p1.id, initialGoals.first()).getOrThrow()
+        assertEquals(TricksGamePhase.GoalSelection(p2.id, p1.id), state.phase)
+        assertEquals(listOf(initialGoals.first()), state.goals.getValue(p1.id))
+        assertFalse(initialGoals.first() in state.availableGoals)
+
+        state = TricksGameRules.chooseGoal(state, p2.id, state.availableGoals.first()).getOrThrow()
+        state = TricksGameRules.chooseGoal(state, p1.id, state.availableGoals.first()).getOrThrow()
+        state = TricksGameRules.chooseGoal(state, p2.id, state.availableGoals.single()).getOrThrow()
+
+        assertTrue(state.availableGoals.isEmpty())
+        assertEquals(TricksGamePhase.PlayerTurn(p1.id), state.phase)
+        assertEquals(2, state.goals.getValue(p1.id).size)
+        assertEquals(2, state.goals.getValue(p2.id).size)
+        assertTrue(TricksGameRules.playCard(state, p1.id, state.hands.getValue(p1.id).first()).isSuccess)
+    }
+
+    @Test
     fun tricksWonGoalsUseExactAndStrictComparisons() {
         val oneTrick = 1
         assertTrue(TricksGoal.TricksWon(TricksCountComparison.Exactly, 1).isAchievedBy(oneTrick))

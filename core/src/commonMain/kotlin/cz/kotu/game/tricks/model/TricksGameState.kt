@@ -13,6 +13,12 @@ data class TricksGameConfig(
 @Serializable
 sealed class TricksGamePhase {
     @Serializable
+    data class GoalSelection(
+        val activePlayer: TricksPlayerId,
+        val startingPlayer: TricksPlayerId,
+    ) : TricksGamePhase()
+
+    @Serializable
     data class PlayerTurn(val activePlayer: TricksPlayerId) : TricksGamePhase()
 
     @Serializable
@@ -28,6 +34,7 @@ data class TricksGameState(
     val trumpSuit: Suit? = Suit.Trump,
     val phase: TricksGamePhase,
     val goals: Map<TricksPlayerId, List<TricksGoal>> = emptyMap(),
+    val availableGoals: List<TricksGoal> = emptyList(),
 ) {
     fun tricksWon(playerId: TricksPlayerId): Int =
         completedTricks.count { it.winner == playerId }
@@ -49,6 +56,7 @@ data class TricksGameState(
             }
 
             is TricksGoal.TricksWon -> {
+                if (phase is TricksGamePhase.GoalSelection) return null
                 val won = tricksWon(playerId)
                 val handSize = hands[playerId]?.size ?: return null
                 val currentTrickStillToWin = currentTrick.plays.any { it.player == playerId }
