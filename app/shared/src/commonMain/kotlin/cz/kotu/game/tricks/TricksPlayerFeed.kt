@@ -88,7 +88,7 @@ internal fun TricksFeedSection(
         }
         if (isGameOver) {
             add(TricksFeedEntry.GameOverEntry(state.phase as TricksGamePhase.GameOver))
-        } else {
+        } else if (state.phase !is TricksGamePhase.GoalSelection) {
             add(
                 TricksFeedEntry.TrickEntry(
                     trickNumber = activeTrickNumber,
@@ -107,7 +107,7 @@ internal fun TricksFeedSection(
         itemSpacing = 10.dp,
         animationDurationScale = animationDurationScale,
         shouldAnimateItemArrival = { entry ->
-            entry !is TricksFeedEntry.TrickEntry || entry.trickNumber > 1
+            entry !is TricksFeedEntry.TrickEntry || entry.isActive
         },
     ) { entry, itemModifier ->
         when (entry) {
