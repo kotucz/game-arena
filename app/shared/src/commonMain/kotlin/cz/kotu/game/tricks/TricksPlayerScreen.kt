@@ -8,7 +8,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionDefaults
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
@@ -25,10 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,16 +43,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import cz.kotu.common.BottomAnchoredFeedList
 import cz.kotu.game.tricks.model.Card
 import cz.kotu.game.tricks.model.PlayedCard
 import cz.kotu.game.tricks.model.Suit
@@ -77,8 +69,6 @@ import gamearena.app.shared.generated.resources.tricks_trump
 import gamearena.app.shared.generated.resources.tricks_waiting_for_turn
 import gamearena.app.shared.generated.resources.tricks_your_turn
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -462,36 +452,22 @@ private fun OpponentMiniHand(
     }
 }
 
-@Composable
-private fun Modifier.arriveFromBottom(
-    key: Any,
-    enabled: Boolean,
-    listState: LazyListState,
-    spacingPx: Float,
-    durationMillis: Int,
-): Modifier {
-    if (!enabled) return this
-    val progress = remember(key) { Animatable(1f) }
-    val initialOffsetPx = remember(key) { floatArrayOf(-1f) }
-    LaunchedEffect(key) {
-        progress.animateTo(0f, tween(durationMillis = durationMillis))
+private sealed interface TricksFeedEntry {
+    val key: String
+
+    data class TrickEntry(
+        val trickNumber: Int,
+        val trick: Trick,
+        val winner: TricksPlayerId?,
+        val isActive: Boolean,
+    ) : TricksFeedEntry {
+        override val key: String = "trick_$trickNumber"
     }
-    return this.layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints)
-        layout(placeable.width, placeable.height) {
-            placeable.placeWithLayer(0, 0) {
-                if (initialOffsetPx[0] < 0f) {
-                    initialOffsetPx[0] =
-                        if (!listState.isScrollInProgress && listState.firstVisibleItemIndex == 0) {
-                            (placeable.height + spacingPx - listState.firstVisibleItemScrollOffset)
-                                .coerceAtLeast(0f)
-                        } else {
-                            0f
-                        }
-                }
-                translationY = initialOffsetPx[0] * progress.value
-            }
-        }
+
+    data class GameOverEntry(
+        val phase: TricksGamePhase.GameOver,
+    ) : TricksFeedEntry {
+        override val key: String = "game_over_card"
     }
 }
 
@@ -503,130 +479,65 @@ private fun TricksFeedSection(
     animationDurationScale: Float,
     modifier: Modifier = Modifier,
 ) {
-    val listState = rememberLazyListState()
     val isGameOver = state.phase is TricksGamePhase.GameOver
     val activeTrickNumber = state.completedTricks.size + 1
-    val expectedItemCount = state.completedTricks.size + 1
-    val headKey = if (isGameOver) "game_over_card" else "trick_$activeTrickNumber"
-
-    val itemSpacing = 10.dp
-    val spacingPx = with(LocalDensity.current) { itemSpacing.toPx() }
-    val placementDurationMillis = animationDurationMillis(350, animationDurationScale)
-
-    var hasComposedHead by remember { mutableStateOf(false) }
-    var autoFollowEnabled by remember { mutableStateOf(true) }
-    var isAnimatingAutoFollow by remember { mutableStateOf(false) }
-
-    val isInitialNewGame = activeTrickNumber == 1 && !isGameOver
-    val shouldAnimateArrival = remember(headKey) {
-        val animate = hasComposedHead && !isInitialNewGame && autoFollowEnabled
-        hasComposedHead = true
-        animate
-    }
-
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress to listState.canScrollBackward }
-            .collect { (scrolling, canScrollBackward) ->
-                if (!isAnimatingAutoFollow) {
-                    if (!canScrollBackward) {
-                        autoFollowEnabled = true
-                    } else if (scrolling) {
-                        autoFollowEnabled = false
-                    }
-                }
-            }
-    }
-
-    LaunchedEffect(headKey, expectedItemCount) {
-        if (isInitialNewGame) {
-            autoFollowEnabled = true
+    val entries = buildList {
+        state.completedTricks.forEachIndexed { index, completedTrick ->
+            add(
+                TricksFeedEntry.TrickEntry(
+                    trickNumber = index + 1,
+                    trick = completedTrick.trick,
+                    winner = completedTrick.winner,
+                    isActive = false,
+                ),
+            )
         }
-        if (!autoFollowEnabled) return@LaunchedEffect
-
-        snapshotFlow { listState.layoutInfo }
-            .first { it.totalItemsCount == expectedItemCount && it.visibleItemsInfo.isNotEmpty() }
-
-        if (listState.canScrollBackward) {
-            isAnimatingAutoFollow = true
-            try {
-                withContext(
-                    object : MotionDurationScale {
-                        override val scaleFactor = animationDurationScale
-                    },
-                ) {
-                    listState.animateScrollToItem(0)
-                }
-            } finally {
-                isAnimatingAutoFollow = false
-            }
-        }
-    }
-
-    LazyColumn(
-        modifier = modifier.fillMaxWidth(),
-        state = listState,
-        reverseLayout = true,
-        verticalArrangement = Arrangement.spacedBy(itemSpacing, Alignment.Bottom),
-    ) {
-        item(key = headKey) {
-            val arrivalModifier = Modifier
-                .animateItem(
-                    fadeInSpec = null,
-                    placementSpec = tween(durationMillis = placementDurationMillis),
-                    fadeOutSpec = null,
-                )
-                .arriveFromBottom(
-                    key = headKey,
-                    enabled = shouldAnimateArrival,
-                    listState = listState,
-                    spacingPx = spacingPx,
-                    durationMillis = placementDurationMillis,
-                )
-
-            if (isGameOver) {
-                GameOverSummaryCard(
-                    phase = state.phase as TricksGamePhase.GameOver,
-                    state = state,
-                    modifier = arrivalModifier,
-                )
-            } else {
-                TrickItem(
+        if (isGameOver) {
+            add(TricksFeedEntry.GameOverEntry(state.phase as TricksGamePhase.GameOver))
+        } else {
+            add(
+                TricksFeedEntry.TrickEntry(
                     trickNumber = activeTrickNumber,
                     trick = state.currentTrick,
                     winner = null,
                     isActive = true,
+                ),
+            )
+        }
+    }
+
+    BottomAnchoredFeedList(
+        items = entries,
+        itemKey = TricksFeedEntry::key,
+        modifier = modifier,
+        itemSpacing = 10.dp,
+        animationDurationScale = animationDurationScale,
+        shouldAnimateItemArrival = { entry ->
+            entry !is TricksFeedEntry.TrickEntry || entry.trickNumber > 1
+        },
+    ) { entry, itemModifier ->
+        when (entry) {
+            is TricksFeedEntry.TrickEntry -> {
+                TrickItem(
+                    trickNumber = entry.trickNumber,
+                    trick = entry.trick,
+                    winner = entry.winner,
+                    isActive = entry.isActive,
                     state = state,
                     cardTracker = cardTracker,
                     sharedTransitionScope = sharedTransitionScope,
                     animationDurationScale = animationDurationScale,
-                    modifier = arrivalModifier,
+                    modifier = itemModifier,
                 )
             }
-        }
 
-        itemsIndexed(
-            items = state.completedTricks.asReversed(),
-            key = { reversedIndex, _ ->
-                val trickNumber = state.completedTricks.size - reversedIndex
-                "trick_$trickNumber"
-            },
-        ) { reversedIndex, completedTrick ->
-            val trickNumber = state.completedTricks.size - reversedIndex
-            TrickItem(
-                trickNumber = trickNumber,
-                trick = completedTrick.trick,
-                winner = completedTrick.winner,
-                isActive = false,
-                state = state,
-                cardTracker = cardTracker,
-                sharedTransitionScope = sharedTransitionScope,
-                animationDurationScale = animationDurationScale,
-                modifier = Modifier.animateItem(
-                    fadeInSpec = null,
-                    placementSpec = tween(durationMillis = placementDurationMillis),
-                    fadeOutSpec = null,
-                ),
-            )
+            is TricksFeedEntry.GameOverEntry -> {
+                GameOverSummaryCard(
+                    phase = entry.phase,
+                    state = state,
+                    modifier = itemModifier,
+                )
+            }
         }
     }
 }
