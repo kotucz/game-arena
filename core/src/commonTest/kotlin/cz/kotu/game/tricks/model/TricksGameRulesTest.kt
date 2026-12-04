@@ -11,7 +11,8 @@ class TricksGameRulesTest {
 
     private val p1 = TricksPlayer(TricksPlayerId("alice"), "Alice")
     private val p2 = TricksPlayer(TricksPlayerId("bob"), "Bob")
-    private val players = listOf(p1, p2)
+    private val players = listOf(p1.id, p2.id)
+    private val playerDetails = listOf(p1, p2)
 
     @Test
     fun testGenerateDeck() {
@@ -140,10 +141,10 @@ class TricksGameRulesTest {
             ),
         )
 
-        val p1View = TricksGameRules.toPlayerViewState(state, p1.id)
+        val p1View = TricksGameRules.toPlayerViewState(state, p1.id, playerDetails)
         // P1 sees their own hand
         assertEquals(listOf(Card(Suit.Blue, Rank(5)), Card(Suit.Pink, Rank(2))), p1View.myHand)
-        assertEquals(players.map { it.id }, p1View.playerOrder)
+        assertEquals(players, p1View.playerOrder)
         assertTrue(p1View.isMyTurn)
 
         // P1 only sees Bob's card count (2), NOT Bob's actual cards!
@@ -154,7 +155,10 @@ class TricksGameRulesTest {
         assertEquals(0, bobView.tricksWon)
         assertEquals(p1Goals, p1View.playerGoals.first().goals.map { it.goal })
         assertEquals(p2Goals, p1View.playerGoals.last().goals.map { it.goal })
-        assertEquals(p1View.playerGoals, TricksGameRules.toPlayerViewState(state, p2.id).playerGoals)
+        assertEquals(
+            p1View.playerGoals,
+            TricksGameRules.toPlayerViewState(state, p2.id, playerDetails).playerGoals,
+        )
     }
 
     @Test
@@ -218,7 +222,8 @@ class TricksGameRulesTest {
 
         assertEquals(false, state.goalAchieved(p1.id, captureGoal))
         assertEquals(true, state.goalAchieved(p2.id, captureGoal))
-        val p1GoalStatus = TricksGameRules.toPlayerViewState(state, p1.id).playerGoals.first().goals.single()
+        val p1GoalStatus = TricksGameRules.toPlayerViewState(state, p1.id, playerDetails)
+            .playerGoals.first().goals.single()
         assertEquals(false, p1GoalStatus.achieved)
     }
 
@@ -259,7 +264,8 @@ class TricksGameRulesTest {
         assertEquals(false, state.goalAchieved(p1.id, TricksGoal.TricksWon(TricksCountComparison.MoreThan, 2)))
         assertEquals(false, state.goalAchieved(p2.id, TricksGoal.TricksWon(TricksCountComparison.FewerThan, 1)))
         assertEquals(true, state.goalAchieved(p2.id, TricksGoal.TricksWon(TricksCountComparison.MoreThan, 0)))
-        val p1GoalStatuses = TricksGameRules.toPlayerViewState(state, p1.id).playerGoals.first().goals
+        val p1GoalStatuses = TricksGameRules.toPlayerViewState(state, p1.id, playerDetails)
+            .playerGoals.first().goals
         assertEquals(listOf(false, true, false), p1GoalStatuses.map { it.achieved })
     }
 
@@ -281,7 +287,7 @@ class TricksGameRulesTest {
         )
 
         assertEquals(goals, state.goals)
-        val view = TricksGameRules.toPlayerViewState(state, p1.id)
+        val view = TricksGameRules.toPlayerViewState(state, p1.id, playerDetails)
         assertEquals(emptyList(), view.playerGoals.first().goals)
         assertEquals(goals[p2.id], view.playerGoals.last().goals.map { it.goal })
     }
@@ -298,8 +304,8 @@ class TricksGameRulesTest {
 
         assertEquals(4, initialGoals.size)
         assertTrue(state.phase is TricksGamePhase.GoalSelection)
-        assertEquals(initialGoals, TricksGameRules.toPlayerViewState(state, p1.id).availableGoals)
-        assertEquals(initialGoals, TricksGameRules.toPlayerViewState(state, p2.id).availableGoals)
+        assertEquals(initialGoals, TricksGameRules.toPlayerViewState(state, p1.id, playerDetails).availableGoals)
+        assertEquals(initialGoals, TricksGameRules.toPlayerViewState(state, p2.id, playerDetails).availableGoals)
         assertTrue(TricksGameRules.chooseGoal(state, p2.id, initialGoals.first()).isFailure)
 
         state = TricksGameRules.chooseGoal(state, p1.id, initialGoals.first()).getOrThrow()

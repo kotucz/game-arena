@@ -11,7 +11,7 @@ class TricksGameFacadeImpl(
 ) : TricksGameFacade {
 
     constructor(
-        players: List<TricksPlayer>,
+        players: List<TricksPlayerId>,
         config: TricksGameConfig = TricksGameConfig(),
         deckShuffler: (List<Card>) -> List<Card> = { it.shuffled() },
         startingPlayerId: TricksPlayerId? = null,

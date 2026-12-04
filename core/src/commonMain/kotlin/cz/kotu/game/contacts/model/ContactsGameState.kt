@@ -18,25 +18,25 @@ enum class ContactsGameOverReason {
 data class ContactsGameState(
     val board: ContactsBoardState,
 
-    /** Ordered roster with account identity; board Player values remain game-internal IDs. */
-    val players: List<ContactsPlayer>,
+    val players: List<ContactsBoardState.PlayerId>,
 
     val gamePhase: GamePhase,
-
-    ) {
+) {
 
     @Serializable
     sealed class GamePhase {
         /** Standard turn — this player plays an action. */
         @Serializable
         data class StandardTurn(
-            val activePlayer: ContactsBoardState.Player,
+            val activePlayerId: ContactsBoardState.PlayerId,
         ) : GamePhase()
+
         /** A multi-connect needs resolution — the target player must choose. */
         @Serializable
         data class ResolveMultiConnect(
             val resolveMultiConnect: ContactsBoardState.ResolveMultiConnect,
         ) : GamePhase()
+
         /** Game is over. */
         @Serializable
         data class GameOver(
@@ -47,13 +47,13 @@ data class ContactsGameState(
     @Serializable
     sealed class PlayerActionStatus {
         @Serializable
-        data class PlayerTurn(val player: ContactsBoardState.Player) : PlayerActionStatus()
+        data class PlayerTurn(val playerId: ContactsBoardState.PlayerId) : PlayerActionStatus()
 
         @Serializable
         data class OriginalContact(val matchKey: String) : PlayerActionStatus()
 
         @Serializable
-        data class WaitingForMultiConnectResolution(val player: ContactsBoardState.Player) : PlayerActionStatus()
+        data class WaitingForMultiConnectResolution(val playerId: ContactsBoardState.PlayerId) : PlayerActionStatus()
 
         @Serializable
         data class GameOver(val reason: ContactsGameOverReason) : PlayerActionStatus()
@@ -68,32 +68,32 @@ data class ContactsGameState(
         val soloConnectRestGroups: List<Set<ContactId>> = emptyList(),
     )
 
-    fun getAvailablePlayerActions(player: ContactsBoardState.Player): PlayerActions {
+    fun getAvailablePlayerActions(playerId: ContactsBoardState.PlayerId): PlayerActions {
         return when (gamePhase) {
             is StandardTurn -> {
-                if (player == gamePhase.activePlayer) {
-                    val soloConnectRestGroups = board.soloConnectRestGroups(player)
+                if (playerId == gamePhase.activePlayerId) {
+                    val soloConnectRestGroups = board.soloConnectRestGroups(playerId)
                     PlayerActions(
-                        allowedActionTypes = if (board.canFinishReds(player)) {
+                        allowedActionTypes = if (board.canFinishReds(playerId)) {
                             setOf(ActionType.FinishReds)
                         } else {
                             buildSet {
-                                if (board.canStandardConnect(player)) {
+                                if (board.canStandardConnect(playerId)) {
                                     add(ActionType.StandardConnect)
                                 }
-                                if (board.hasAvailableOtherDoubleBonus(player)) {
+                                if (board.hasAvailableOtherDoubleBonus(playerId)) {
                                     add(ActionType.DoubleConnect)
                                 }
-                                if (board.hasAvailableOtherTripleBonus(player)) {
+                                if (board.hasAvailableOtherTripleBonus(playerId)) {
                                     add(ActionType.TripleConnect)
                                 }
-                                if (board.hasAvailableMyDoubleBonus(player)) {
+                                if (board.hasAvailableMyDoubleBonus(playerId)) {
                                     add(ActionType.MyDoubleConnect)
                                 }
                                 if (soloConnectRestGroups.isNotEmpty()) {
                                     add(ActionType.SoloConnectRest)
                                 }
-                                if (board.hasAvailableHintBonus(player)) {
+                                if (board.hasAvailableHintBonus(playerId)) {
                                     add(ActionType.AddHint)
                                 }
                             }
@@ -102,12 +102,13 @@ data class ContactsGameState(
                     )
                 } else {
                     PlayerActions(
-                        status = PlayerActionStatus.PlayerTurn(gamePhase.activePlayer),
+                        status = PlayerActionStatus.PlayerTurn(gamePhase.activePlayerId),
                     )
                 }
             }
+
             is ResolveMultiConnect -> {
-                if (player == gamePhase.resolveMultiConnect.targetPlayer) {
+                if (playerId == gamePhase.resolveMultiConnect.targetPlayerId) {
                     PlayerActions(
                         status = PlayerActionStatus.OriginalContact(
                             board.requireContact(gamePhase.resolveMultiConnect.originalContact).matchKey,
@@ -118,11 +119,12 @@ data class ContactsGameState(
                 } else {
                     PlayerActions(
                         status = PlayerActionStatus.WaitingForMultiConnectResolution(
-                            gamePhase.resolveMultiConnect.targetPlayer,
+                            gamePhase.resolveMultiConnect.targetPlayerId,
                         ),
                     )
                 }
             }
+
             is GameOver -> {
                 PlayerActions(status = PlayerActionStatus.GameOver(gamePhase.reason))
             }

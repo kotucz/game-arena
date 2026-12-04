@@ -61,6 +61,7 @@ fun TricksMultiPlayerScreen(
                 TricksPlayerGameAdapter(
                     player = selectedPlayer,
                     gameFacade = game.facade,
+                    gamePlayers = game.players,
                 ),
             )
         },
@@ -68,16 +69,24 @@ fun TricksMultiPlayerScreen(
     val playerViewState by playerViewModel.viewState.collectAsState()
 
     LaunchedEffect(game.generation, playerViewState?.phase) {
-        val phase = playerViewState?.phase
-        if (phase is TricksGamePhase.PlayerTurn && phase.activePlayer != selectedPlayerId) {
-            val justCompletedTrick = playerViewState?.completedTricks?.isNotEmpty() == true &&
-                    playerViewState?.currentTrick?.plays?.isEmpty() == true
-            if (justCompletedTrick) {
-                delay(animationDurationMillis(1300, animationDurationScale).milliseconds)
+        val activePlayer = when (val phase = playerViewState?.phase) {
+            is TricksGamePhase.GoalSelection -> phase.activePlayer
+            is TricksGamePhase.PlayerTurn -> phase.activePlayer
+            is TricksGamePhase.GameOver, null -> null
+        }
+        if (activePlayer != null && activePlayer != selectedPlayerId) {
+            if (playerViewState?.phase is TricksGamePhase.GoalSelection) {
+                delay(animationDurationMillis(500, animationDurationScale).milliseconds)
             } else {
-                delay(animationDurationMillis(700, animationDurationScale).milliseconds)
+                val justCompletedTrick = playerViewState?.completedTricks?.isNotEmpty() == true &&
+                        playerViewState?.currentTrick?.plays?.isEmpty() == true
+                if (justCompletedTrick) {
+                    delay(animationDurationMillis(1300, animationDurationScale).milliseconds)
+                } else {
+                    delay(animationDurationMillis(700, animationDurationScale).milliseconds)
+                }
             }
-            viewModel.selectPlayer(phase.activePlayer)
+            viewModel.selectPlayer(activePlayer)
         }
     }
 
@@ -156,7 +165,7 @@ fun TricksMultiPlayerScreen(
                         onClick = { viewModel.selectPlayer(player.id) },
                         shape = SegmentedButtonDefaults.itemShape(index = index, count = game.players.size),
                     ) {
-                        Text(player.username)
+                        Text(player.displayName)
                     }
                 }
             }
@@ -187,6 +196,7 @@ private fun TricksPlayerPanel(
                 TricksPlayerGameAdapter(
                     player = player,
                     gameFacade = game.facade,
+                    gamePlayers = game.players,
                 ),
             )
         },

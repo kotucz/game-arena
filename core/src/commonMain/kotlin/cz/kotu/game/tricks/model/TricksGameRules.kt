@@ -22,15 +22,15 @@ object TricksGameRules {
     }
 
     fun dealHands(
-        players: List<TricksPlayer>,
+        players: List<TricksPlayerId>,
         shuffledDeck: List<Card>,
     ): Map<TricksPlayerId, List<Card>> {
         require(players.isNotEmpty()) { "Players list cannot be empty" }
-        val hands = players.associate { it.id to mutableListOf<Card>() }
+        val hands = players.associateWith { mutableListOf<Card>() }
 
         shuffledDeck.forEachIndexed { index, card ->
             val player = players[index % players.size]
-            hands.getValue(player.id).add(card)
+            hands.getValue(player).add(card)
         }
 
         return hands.mapValues { (_, cardList) -> cardList.sorted() }
@@ -80,7 +80,7 @@ object TricksGameRules {
     }
 
     fun initialGameState(
-        players: List<TricksPlayer>,
+        players: List<TricksPlayerId>,
         config: TricksGameConfig = TricksGameConfig(),
         deckShuffler: (List<Card>) -> List<Card> = { it.shuffled() },
         startingPlayerId: TricksPlayerId? = null,
@@ -88,13 +88,14 @@ object TricksGameRules {
         goalPoolShuffler: (List<TricksGoal>) -> List<TricksGoal> = { it.shuffled() },
     ): TricksGameState {
         require(players.size >= 2) { "At least 2 players required" }
+        require(players.distinct().size == players.size) { "Player IDs must be unique" }
         val deck = generateDeck(config)
         val shuffled = deckShuffler(deck)
         val hands = dealHands(players, shuffled)
-        val starter = startingPlayerId ?: players.first().id
-        require(players.any { it.id == starter }) { "Starting player must be in the game" }
-        val playerGoals = goals ?: players.associate { it.id to emptyList() }
-        require(playerGoals.keys == players.map { it.id }.toSet()) {
+        val starter = startingPlayerId ?: players.first()
+        require(starter in players) { "Starting player must be in the game" }
+        val playerGoals = goals ?: players.associateWith { emptyList() }
+        require(playerGoals.keys == players.toSet()) {
             "Goals must be assigned to every player in the game"
         }
         val availableGoals = if (goals == null) {
@@ -139,8 +140,8 @@ object TricksGameRules {
         val nextPhase = if (remainingGoals.isEmpty()) {
             TricksGamePhase.PlayerTurn(selection.startingPlayer)
         } else {
-            val currentIndex = state.players.indexOfFirst { it.id == playerId }
-            val nextPlayer = state.players[(currentIndex + 1) % state.players.size].id
+            val currentIndex = state.players.indexOf(playerId)
+            val nextPlayer = state.players[(currentIndex + 1) % state.players.size]
             selection.copy(activePlayer = nextPlayer)
         }
 
@@ -180,7 +181,7 @@ object TricksGameRules {
 
             val allHandsEmpty = updatedHands.values.all { it.isEmpty() }
             val nextPhase = if (allHandsEmpty) {
-                val tricksWon = state.players.associate { it.id to newCompleted.count { ct -> ct.winner == it.id } }
+                val tricksWon = state.players.associateWith { id -> newCompleted.count { ct -> ct.winner == id } }
                 TricksGamePhase.GameOver(tricksWon)
             } else {
                 TricksGamePhase.PlayerTurn(trickWinner)
@@ -196,8 +197,8 @@ object TricksGameRules {
             )
         } else {
             // Trick continues to next player
-            val currentIndex = state.players.indexOfFirst { it.id == playerId }
-            val nextPlayer = state.players[(currentIndex + 1) % state.players.size].id
+            val currentIndex = state.players.indexOf(playerId)
+            val nextPlayer = state.players[(currentIndex + 1) % state.players.size]
 
             return Result.success(
                 state.copy(
@@ -209,19 +210,28 @@ object TricksGameRules {
         }
     }
 
-    fun toPlayerViewState(state: TricksGameState, playerId: TricksPlayerId): TricksPlayerViewState {
-        val me = state.players.firstOrNull { it.id == playerId }
+    fun toPlayerViewState(
+        state: TricksGameState,
+        playerId: TricksPlayerId,
+        players: List<TricksPlayer>,
+    ): TricksPlayerViewState {
+        require(players.size == state.players.size && players.map { it.id }.toSet() == state.players.toSet()) {
+            "Player details must match the game roster"
+        }
+        val playersById = players.associateBy(TricksPlayer::id)
+        val me = playersById[playerId]
             ?: throw IllegalArgumentException("Player $playerId is not part of this game")
 
         val myHand = state.hands[playerId] ?: emptyList()
 
         val opponents = state.players
-            .filter { it.id != playerId }
-            .map { opponent ->
+            .filter { it != playerId }
+            .map { opponentId ->
+                val opponent = playersById.getValue(opponentId)
                 OpponentPlayerView(
                     player = opponent,
-                    cardCount = state.hands[opponent.id]?.size ?: 0,
-                    tricksWon = state.tricksWon(opponent.id),
+                    cardCount = state.hands[opponentId]?.size ?: 0,
+                    tricksWon = state.tricksWon(opponentId),
                 )
             }
 
@@ -229,18 +239,18 @@ object TricksGameRules {
             myPlayer = me,
             myHand = myHand,
             opponents = opponents,
-            playerOrder = state.players.map { it.id },
+            playerOrder = state.players,
             currentTrick = state.currentTrick,
             completedTricks = state.completedTricks,
             trumpSuit = state.trumpSuit,
             phase = state.phase,
             legalPlays = legalPlays(state, playerId),
             availableGoals = state.availableGoals,
-            playerGoals = state.players.map { player ->
+            playerGoals = state.players.map { playerId ->
                 PlayerGoalsView(
-                    player = player,
-                    goals = state.goals[player.id].orEmpty().map { goal ->
-                        PlayerGoalStatus(goal, state.goalAchieved(player.id, goal))
+                    player = playersById.getValue(playerId),
+                    goals = state.goals[playerId].orEmpty().map { goal ->
+                        PlayerGoalStatus(goal, state.goalAchieved(playerId, goal))
                     },
                 )
             },
@@ -248,7 +258,7 @@ object TricksGameRules {
     }
 
     private fun generateGoals(
-        players: List<TricksPlayer>,
+        players: List<TricksPlayerId>,
         hands: Map<TricksPlayerId, List<Card>>,
         goalPoolShuffler: (List<TricksGoal>) -> List<TricksGoal>,
     ): List<TricksGoal> {

@@ -5,7 +5,6 @@ import cz.kotu.game.contacts.model.ContactsBoardState
 import cz.kotu.game.contacts.model.ContactsBoardState.ActionType
 import cz.kotu.game.contacts.model.ContactsBoardState.ContactId
 import cz.kotu.game.contacts.model.ContactsGameState
-import cz.kotu.game.contacts.model.ContactsPlayer
 import cz.kotu.game.contacts.model.ContactsPlayerFacade
 import cz.kotu.game.contacts.model.GameLogEntry
 import cz.kotu.game.contacts.model.PlayerViewState
@@ -28,10 +27,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class ContactsPlayerViewModelTest {
+class ContactsPlayerIdViewModelTest {
 
-    private val alice = ContactsPlayer("alice", "test:alice")
-    private val bob = ContactsPlayer("bob", "test:bob")
+    private val alice = ContactsBoardState.PlayerId("alice")
+    private val bob = ContactsBoardState.PlayerId("bob")
 
     @BeforeTest
     fun setUp() {
@@ -48,7 +47,7 @@ class ContactsPlayerViewModelTest {
     }
 
     private fun createPlayerViewState(
-        you: ContactsPlayer = alice,
+        you: ContactsBoardState.PlayerId = alice,
         allowedActionTypes: Set<ActionType> = setOf(ActionType.StandardConnect),
         resolveMultiConnectContacts: Set<ContactId>? = null,
         racks: List<PlayerViewState.Rack> = emptyList(),

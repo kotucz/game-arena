@@ -87,7 +87,7 @@ internal fun GoalSelectionSection(
                 Text(
                     text = stringResource(
                         Res.string.tricks_goal_selection_title,
-                        choosingPlayer?.username ?: phase.activePlayer.value,
+                        choosingPlayer?.displayName ?: phase.activePlayer.value,
                     ),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
@@ -171,13 +171,13 @@ internal fun HeaderSection(state: TricksPlayerViewState) {
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = state.myPlayer.username.take(1).uppercase(),
+                            text = state.myPlayer.displayName.take(1).uppercase(),
                             color = MaterialTheme.colorScheme.onPrimary,
                             fontWeight = FontWeight.Bold,
                         )
                     }
                     Text(
-                        text = state.myPlayer.username,
+                        text = state.myPlayer.displayName,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -215,7 +215,7 @@ internal fun HeaderSection(state: TricksPlayerViewState) {
                             val activeName =
                                 state.opponents.firstOrNull {
                                     it.player.id == phase.activePlayer
-                                }?.player?.username ?: phase.activePlayer.value
+                                }?.player?.displayName ?: phase.activePlayer.value
                             stringResource(Res.string.tricks_waiting_for_turn, activeName)
                         }
                     }
@@ -457,7 +457,7 @@ internal fun OpponentsSection(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = player.username,
+                                    text = player.displayName,
                                     fontWeight = if (isActivePlayer) FontWeight.Bold else FontWeight.Medium,
                                     style = MaterialTheme.typography.bodyMedium,
                                 )

@@ -12,7 +12,7 @@ sealed interface ActionExecutionResult {
 
 sealed class Next {
     data class EndOfTurn(
-        val player: ContactsBoardState.Player,
+        val playerId: ContactsBoardState.PlayerId,
     ) : Next()
 
     data class ResolveMultiConnect(

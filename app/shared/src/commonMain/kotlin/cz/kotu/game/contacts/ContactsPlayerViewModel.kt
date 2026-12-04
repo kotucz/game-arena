@@ -9,7 +9,6 @@ import androidx.lifecycle.viewModelScope
 import cz.kotu.game.contacts.model.ActionSelectionState
 import cz.kotu.game.contacts.model.ContactsBoardState
 import cz.kotu.game.contacts.model.ContactsBoardState.ActionType
-import cz.kotu.game.contacts.model.ContactsPlayer
 import cz.kotu.game.contacts.model.ContactsPlayerFacade
 import cz.kotu.game.contacts.model.LogToken
 import cz.kotu.game.contacts.model.PlayerViewState
@@ -32,9 +31,7 @@ class ContactsPlayerViewModel(
     )
 
     val hasAiPlayer: Boolean
-        get() = gameState.value?.players?.any { player ->
-            player.username == AiPlayerAdapter.GEMINI_AI_PLAYER_USERNAME
-        } == true
+        get() = aiPlayerAdapter != null
 
     var actionSelectionState by mutableStateOf<ActionSelectionState>(ActionSelectionState.None)
         private set
@@ -62,7 +59,7 @@ class ContactsPlayerViewModel(
 
     val hoveredLogs: MutableState<List<LogToken>> = mutableStateOf(emptyList())
 
-    val player: ContactsPlayer?
+    val playerId: ContactsBoardState.PlayerId?
         get() = gameState.value?.you
 
     private fun onGameStateChanged(newState: PlayerViewState) {

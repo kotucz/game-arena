@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import cz.kotu.game.contacts.model.ContactsBoardState
 import cz.kotu.game.contacts.model.ContactsGameFacadeImpl
 import cz.kotu.game.contacts.model.ContactsPlayerFacade
-import cz.kotu.game.contacts.model.ContactsPlayer
 import cz.kotu.game.contacts.model.ContactsPlayerGameAdapter
 import cz.kotu.game.contacts.model.NetworkContactsGameFacade
 import io.ktor.client.HttpClient
@@ -19,6 +18,7 @@ typealias DebugHttpClientFactory = (String) -> HttpClient
 
 data class MultiPlayerUser(
     val username: String,
+    val playerId: ContactsBoardState.PlayerId,
 )
 
 @Inject
@@ -26,23 +26,20 @@ class MultiPlayerViewModel(
     @Assisted private val remoteGameId: String,
     @Assisted private val debugHttpClientFactory: (String) -> HttpClient,
 ) : ViewModel() {
-    val configuredPlayers = listOf(
-        MultiPlayerUser("alice"),
-        MultiPlayerUser("bob"),
+    val players = listOf(
+        MultiPlayerUser("alice", ContactsBoardState.PlayerId("local-player-1")),
+        MultiPlayerUser("bob", ContactsBoardState.PlayerId("local-player-2")),
     )
-
-    val players = configuredPlayers.map {
-        ContactsPlayer(username = it.username, uid = "local:${it.username}")
-    }
 
     private val playerClients = mutableMapOf<String, HttpClient>()
 
     private val localFacade = ContactsGameFacadeImpl(
-        players, ContactsBoardState.ContactsGameConfig(
+        playerIds = players.map(MultiPlayerUser::playerId),
+        config = ContactsBoardState.ContactsGameConfig(
             blueCount = 12,
             yellowCount = 4,
             redCount = 2,
-        )
+        ),
     )
     private val networkScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -52,16 +49,16 @@ class MultiPlayerViewModel(
         }
     }
 
-    fun gameFacadeForPlayer(username: String): ContactsPlayerFacade = if (remoteGameId.isNotBlank()) {
+    fun gameFacadeForPlayer(player: MultiPlayerUser): ContactsPlayerFacade = if (remoteGameId.isNotBlank()) {
         NetworkContactsGameFacade(
-            httpClient = getOrCreateClient(username),
+            httpClient = getOrCreateClient(player.username),
             gameId = remoteGameId,
             scope = networkScope,
         )
     } else {
         ContactsPlayerGameAdapter(
-            players.first { it.username == username },
-            localFacade,
+            playerId = player.playerId,
+            gameFacade = localFacade,
         )
 
     }

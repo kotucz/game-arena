@@ -8,12 +8,12 @@ class PersistingContactsGameFacade(
     private val persist: suspend () -> Unit,
 ) : ContactsGameFacade by delegate {
     override suspend fun action(
-        player: ContactsBoardState.Player,
+        playerId: ContactsBoardState.PlayerId,
         actionType: ContactsBoardState.ActionType,
         playerContacts: Set<ContactsBoardState.ContactId>,
         otherContacts: Set<ContactsBoardState.ContactId>,
     ): Result<Unit> {
-        val result = delegate.action(player, actionType, playerContacts, otherContacts)
+        val result = delegate.action(playerId, actionType, playerContacts, otherContacts)
         if (result.isSuccess) persist()
         return result
     }

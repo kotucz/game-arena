@@ -28,10 +28,10 @@ data class RunningGame(
 @Serializable
 sealed class RunningGameStatus {
     @Serializable
-    data class ContactsPlayerTurn(val player: ContactsBoardState.Player) : RunningGameStatus()
+    data class ContactsPlayerTurn(val playerId: ContactsBoardState.PlayerId) : RunningGameStatus()
 
     @Serializable
-    data class ContactsMultiConnectResolution(val player: ContactsBoardState.Player) : RunningGameStatus()
+    data class ContactsMultiConnectResolution(val playerId: ContactsBoardState.PlayerId) : RunningGameStatus()
 
     @Serializable
     data class ContactsGameOver(val reason: ContactsGameOverReason) : RunningGameStatus()
@@ -42,6 +42,7 @@ sealed class RunningGameStatus {
 
 @Serializable
 data class RunningGamePlayer(
+    val playerId: String? = null,
     val uid: String? = null,
     val username: String,
     val pictureUrl: String? = null,

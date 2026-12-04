@@ -10,7 +10,8 @@ class TricksGameFacadeImplTest {
 
     private val p1 = TricksPlayer(TricksPlayerId("alice"), "Alice")
     private val p2 = TricksPlayer(TricksPlayerId("bob"), "Bob")
-    private val players = listOf(p1, p2)
+    private val players = listOf(p1.id, p2.id)
+    private val playerDetails = listOf(p1, p2)
 
     @Test
     fun testFacadePlayCardUpdatesState() = runTest {
@@ -27,8 +28,8 @@ class TricksGameFacadeImplTest {
         )
 
         val facade = TricksGameFacadeImpl(initialState)
-        val p1Adapter = TricksPlayerGameAdapter(p1, facade)
-        val p2Adapter = TricksPlayerGameAdapter(p2, facade)
+        val p1Adapter = TricksPlayerGameAdapter(p1, facade, playerDetails)
+        val p2Adapter = TricksPlayerGameAdapter(p2, facade, playerDetails)
 
         var p1View = p1Adapter.viewState.first()
         assertTrue(p1View.isMyTurn)
@@ -58,7 +59,7 @@ class TricksGameFacadeImplTest {
             deckShuffler = { it },
             goalPoolShuffler = { it },
         )
-        val p1Adapter = TricksPlayerGameAdapter(p1, facade)
+        val p1Adapter = TricksPlayerGameAdapter(p1, facade, playerDetails)
         val firstGoal = facade.gameState.value.availableGoals.first()
 
         assertTrue(p1Adapter.chooseGoal(firstGoal).isSuccess)

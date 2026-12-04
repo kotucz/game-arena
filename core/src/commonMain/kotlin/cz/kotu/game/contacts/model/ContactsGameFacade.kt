@@ -8,7 +8,7 @@ interface ContactsGameFacade {
     val logs: StateFlow<List<GameLogEntry>>
 
     suspend fun action(
-        player: ContactsBoardState.Player,
+        playerId: ContactsBoardState.PlayerId,
         actionType: ContactsBoardState.ActionType,
         playerContacts: Set<ContactsBoardState.ContactId>,
         otherContacts: Set<ContactsBoardState.ContactId>,

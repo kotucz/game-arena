@@ -432,8 +432,8 @@ private fun playerName(
     playerId: TricksPlayerId,
     state: TricksPlayerViewState,
 ): String = if (playerId == state.myPlayer.id) {
-    state.myPlayer.username
+    state.myPlayer.displayName
 } else {
-    state.opponents.firstOrNull { it.player.id == playerId }?.player?.username
+    state.opponents.firstOrNull { it.player.id == playerId }?.player?.displayName
         ?: playerId.value
 }

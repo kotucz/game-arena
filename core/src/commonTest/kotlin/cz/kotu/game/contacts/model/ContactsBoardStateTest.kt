@@ -7,7 +7,7 @@ import cz.kotu.game.contacts.model.ContactsBoardState.BonusType
 import cz.kotu.game.contacts.model.ContactsBoardState.Contact
 import cz.kotu.game.contacts.model.ContactsBoardState.ContactId
 import cz.kotu.game.contacts.model.ContactsBoardState.ContactType
-import cz.kotu.game.contacts.model.ContactsBoardState.Player
+import cz.kotu.game.contacts.model.ContactsBoardState.PlayerId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -44,14 +44,14 @@ class ContactsBoardStateTest {
 
     @Test
     fun createBuildsAndDistributesTheFullContactPool() {
-        val players = listOf(
-            Player("alice"),
-            Player("bob"),
-            Player("carol"),
-            Player("dave"),
+        val playerIds = listOf(
+            PlayerId("alice"),
+            PlayerId("bob"),
+            PlayerId("carol"),
+            PlayerId("dave"),
         )
 
-        val state = ContactsBoardState.create(players, ContactsBoardState.ContactsGameConfig())
+        val state = ContactsBoardState.create(playerIds, ContactsBoardState.ContactsGameConfig())
 
         assertEquals(48, state.pool.size)
         val expectedContactIds = (1..48).map { ContactId(it) }.toSet()
@@ -61,7 +61,7 @@ class ContactsBoardStateTest {
             state.pool.groupingBy { it.number }.eachCount(),
         )
 
-        assertEquals(players, state.racks.map { it.owner })
+        assertEquals(playerIds, state.racks.map { it.owner })
         assertEquals(listOf(12, 12, 12, 12), state.racks.map { it.contactIds.size })
         state.racks.forEach { rack ->
             assertEquals(state.rackContacts(rack).sorted(), state.rackContacts(rack))
@@ -73,15 +73,15 @@ class ContactsBoardStateTest {
         assertEquals(emptySet(), state.solved)
 
         val lockedBonuses = state.bonuses.filter { it.state == BonusState.Locked }
-        assertEquals(players.size, lockedBonuses.size)
-        assertTrue(lockedBonuses.all { it.player == null })
+        assertEquals(playerIds.size, lockedBonuses.size)
+        assertTrue(lockedBonuses.all { it.playerId == null })
         val unlockNumbers = lockedBonuses.map { it.unlockNumber }
-        assertEquals(players.size, unlockNumbers.toSet().size)
+        assertEquals(playerIds.size, unlockNumbers.toSet().size)
         assertTrue(unlockNumbers.all { it != null && it in 1..12 })
-        assertEquals(players.size, lockedBonuses.map { it.type }.toSet().size)
+        assertEquals(playerIds.size, lockedBonuses.map { it.type }.toSet().size)
 
-        players.forEach { player ->
-            val playerBonuses = state.bonuses.filter { it.player == player }
+        playerIds.forEach { player ->
+            val playerBonuses = state.bonuses.filter { it.playerId == player }
             val hintBonuses = playerBonuses.filter { it.type == BonusType.Hint }
             val otherDoubleBonuses = playerBonuses.filter { it.type == BonusType.OtherDouble }
             val rackCount = state.racks.count { it.owner == player }
@@ -93,20 +93,20 @@ class ContactsBoardStateTest {
 
     @Test
     fun createAssignsOwnersCyclicallyWhenThereAreFewerThanFourPlayers() {
-        val players = listOf(
-            Player("alice"),
-            Player("bob"),
+        val playerIds = listOf(
+            PlayerId("alice"),
+            PlayerId("bob"),
         )
 
-        val state = ContactsBoardState.create(players, ContactsBoardState.ContactsGameConfig())
+        val state = ContactsBoardState.create(playerIds, ContactsBoardState.ContactsGameConfig())
 
         assertEquals(
-            listOf(players[0], players[1], players[0], players[1]),
+            listOf(playerIds[0], playerIds[1], playerIds[0], playerIds[1]),
             state.racks.map { it.owner },
         )
         // With 2 players and 4 racks, each player owns 2 racks -> 2 Hint bonuses each
-        players.forEach { player ->
-            val playerBonuses = state.bonuses.filter { it.player == player }
+        playerIds.forEach { player ->
+            val playerBonuses = state.bonuses.filter { it.playerId == player }
             val hintBonuses = playerBonuses.filter { it.type == BonusType.Hint }
             val otherDoubleBonuses = playerBonuses.filter { it.type == BonusType.OtherDouble }
             assertEquals(2, hintBonuses.size)
@@ -118,7 +118,7 @@ class ContactsBoardStateTest {
     @Test
     fun createAddsConfiguredSpecialContactsWithUniqueNumbersInRange() {
         val state = ContactsBoardState.create(
-            players = listOf(Player("alice")),
+            playerIds = listOf(PlayerId("alice")),
             ContactsBoardState.ContactsGameConfig(
                 yellowCount = 3,
                 redCount = 2,
@@ -250,7 +250,7 @@ class ContactsBoardStateTest {
 
     @Test
     fun soloConnectRestRequiresContactsWithTheSameNumberOrAllYellow() {
-        val alice = Player("alice")
+        val alice = PlayerId("alice")
         val blue = Contact(
             ContactId(1),
             number = 1,
@@ -280,8 +280,8 @@ class ContactsBoardStateTest {
 
     @Test
     fun myDoubleConnectSolvesWhenEitherPlayerContactMatches() {
-        val alice = Player("alice")
-        val bob = Player("bob")
+        val alice = PlayerId("alice")
+        val bob = PlayerId("bob")
         val aliceContact = Contact(ContactId(1), 7)
         val aliceOtherContact = Contact(ContactId(2), 8)
         val bobContact = Contact(ContactId(3), 7)
@@ -293,7 +293,7 @@ class ContactsBoardStateTest {
             ),
             solved = emptySet(),
             bonuses = listOf(
-                Bonus(type = BonusType.MyDouble, state = BonusState.Ready, player = alice),
+                Bonus(type = BonusType.MyDouble, state = BonusState.Ready, playerId = alice),
             ),
         )
 
@@ -311,8 +311,8 @@ class ContactsBoardStateTest {
 
     @Test
     fun myDoubleConnectUsesStandardConnectResultWhenNeitherContactMatches() {
-        val alice = Player("alice")
-        val bob = Player("bob")
+        val alice = PlayerId("alice")
+        val bob = PlayerId("bob")
         val aliceOtherContact = Contact(ContactId(2), 8)
         val aliceMatchingContact = Contact(ContactId(5), 7)
         val bobOtherContact = Contact(ContactId(4), 9)
@@ -324,7 +324,7 @@ class ContactsBoardStateTest {
             ),
             solved = emptySet(),
             bonuses = listOf(
-                Bonus(type = BonusType.MyDouble, state = BonusState.Ready, player = alice),
+                Bonus(type = BonusType.MyDouble, state = BonusState.Ready, playerId = alice),
             ),
         )
 
@@ -343,8 +343,8 @@ class ContactsBoardStateTest {
 
     @Test
     fun targetPlayerResolvesMultiConnectUsingStandardConnectResult() {
-        val alice = Player("alice")
-        val bob = Player("bob")
+        val alice = PlayerId("alice")
+        val bob = PlayerId("bob")
         val aliceContact = Contact(ContactId(1), 7)
         val bobContact = Contact(ContactId(3), 7)
         val bobOtherContact = Contact(ContactId(4), 9)
@@ -356,7 +356,7 @@ class ContactsBoardStateTest {
             ),
             solved = emptySet(),
             bonuses = listOf(
-                Bonus(type = BonusType.OtherDouble, state = BonusState.Ready, player = alice),
+                Bonus(type = BonusType.OtherDouble, state = BonusState.Ready, playerId = alice),
             ),
         )
 
@@ -371,13 +371,13 @@ class ContactsBoardStateTest {
         assertIs<ActionExecutionResult.Success>(second)
         assertEquals(setOf(aliceContact.id, bobContact.id), second.state.solved)
         assertIs<Next.EndOfTurn>(second.next)
-        assertEquals(alice, second.next.player)
+        assertEquals(alice, second.next.playerId)
     }
 
     @Test
     fun targetPlayerResolvesMismatchUsingStandardConnectResult() {
-        val alice = Player("alice")
-        val bob = Player("bob")
+        val alice = PlayerId("alice")
+        val bob = PlayerId("bob")
         val aliceContact = Contact(ContactId(1), 7)
         val bobContact = Contact(ContactId(3), 7)
         val bobOtherContact = Contact(ContactId(4), 9)
@@ -389,7 +389,7 @@ class ContactsBoardStateTest {
             ),
             solved = emptySet(),
             bonuses = listOf(
-                Bonus(type = BonusType.OtherDouble, state = BonusState.Ready, player = alice),
+                Bonus(type = BonusType.OtherDouble, state = BonusState.Ready, playerId = alice),
             ),
         )
 
@@ -406,13 +406,13 @@ class ContactsBoardStateTest {
         assertEquals(1, second.state.faults)
         assertEquals(bobOtherContact.number.toString(), second.state.racks[1].hint(bobOtherContact))
         assertIs<Next.EndOfTurn>(second.next)
-        assertEquals(alice, second.next.player)
+        assertEquals(alice, second.next.playerId)
     }
 
     @Test
     fun onlyTargetPlayerCanResolveMultiConnect() {
-        val alice = Player("alice")
-        val bob = Player("bob")
+        val alice = PlayerId("alice")
+        val bob = PlayerId("bob")
         val aliceContact = Contact(ContactId(1), 7)
         val bobContact = Contact(ContactId(3), 7)
         val bobOtherContact = Contact(ContactId(4), 9)
@@ -424,7 +424,7 @@ class ContactsBoardStateTest {
             ),
             solved = emptySet(),
             bonuses = listOf(
-                Bonus(type = BonusType.OtherDouble, state = BonusState.Ready, player = alice),
+                Bonus(type = BonusType.OtherDouble, state = BonusState.Ready, playerId = alice),
             ),
         )
 
@@ -444,12 +444,12 @@ class ContactsBoardStateTest {
 
     @Test
     fun soloConnectRestSolvesAllRemainingSameNumberContactsAcrossRacks() {
-        val alice = Player("alice")
+        val alice = PlayerId("alice")
         val aliceContact = Contact(ContactId(1), 7)
         val aliceOtherContact = Contact(ContactId(2), 8)
         val aliceMatchingContact = Contact(ContactId(5), 7)
         val aliceMatchingSoloContact = Contact(ContactId(6), 8)
-        val bob = Player("bob")
+        val bob = PlayerId("bob")
         val bobContact = Contact(ContactId(3), 7)
         val bobOtherContact = Contact(ContactId(4), 9)
         val state = ContactsBoardState(
@@ -475,8 +475,8 @@ class ContactsBoardStateTest {
 
     @Test
     fun finishRedsSolvesAllRemainingRedContacts() {
-        val alice = Player("alice")
-        val bob = Player("bob")
+        val alice = PlayerId("alice")
+        val bob = PlayerId("bob")
         val aliceOtherContact = Contact(ContactId(2), 8)
         val redContact = Contact(ContactId(1), 7, ContactType.Red)
         val otherRedContact = Contact(ContactId(3), 7, ContactType.Red)
@@ -502,7 +502,7 @@ class ContactsBoardStateTest {
 
     @Test
     fun finishRedsRejectsWhenAnyOtherUnsolvedContactRemains() {
-        val alice = Player("alice")
+        val alice = PlayerId("alice")
         val aliceOtherContact = Contact(ContactId(2), 8)
         val redContact = Contact(ContactId(1), 7, ContactType.Red)
         val state = ContactsBoardState(
@@ -543,7 +543,7 @@ class ContactsBoardStateTest {
 
     @Test
     fun secondTimeConnectingSameNumberDoesNotRestoreUsedBonus() {
-        val alice = Player("alice")
+        val alice = PlayerId("alice")
         val lockedBonus5 = Bonus(type = BonusType.OtherDouble, state = BonusState.Locked, unlockNumber = 5)
         val blue5A = Contact(ContactId(1), number = 5, type = ContactType.Blue)
         val blue5B = Contact(ContactId(2), number = 5, type = ContactType.Blue)
@@ -599,8 +599,8 @@ class ContactsBoardStateTest {
 
     @Test
     fun standardConnectActionUnlocksMatchingBonus() {
-        val alice = Player("alice")
-        val bob = Player("bob")
+        val alice = PlayerId("alice")
+        val bob = PlayerId("bob")
         val alice5 = Contact(ContactId(1), number = 5, type = ContactType.Blue)
         val bob5 = Contact(ContactId(2), number = 5, type = ContactType.Blue)
         val lockedBonus5 = Bonus(type = BonusType.OtherDouble, state = BonusState.Locked, unlockNumber = 5)
@@ -621,8 +621,8 @@ class ContactsBoardStateTest {
     }
 
     private fun validationState(): ValidationState {
-        val alice = Player("alice")
-        val bob = Player("bob")
+        val alice = PlayerId("alice")
+        val bob = PlayerId("bob")
         val aliceContact = Contact(ContactId(1), 1)
         val bobContact = Contact(ContactId(2), 2)
         return ValidationState(
@@ -643,8 +643,8 @@ class ContactsBoardStateTest {
 
     private data class ValidationState(
         val state: ContactsBoardState,
-        val alice: Player,
-        val bob: Player,
+        val alice: PlayerId,
+        val bob: PlayerId,
         val aliceContact: Contact,
         val bobContact: Contact,
     )

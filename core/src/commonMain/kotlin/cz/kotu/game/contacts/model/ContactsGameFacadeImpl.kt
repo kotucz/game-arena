@@ -12,10 +12,10 @@ class ContactsGameFacadeImpl(
     private val _logs: MutableStateFlow<List<GameLogEntry>> = MutableStateFlow(listOf()),
 ) : ContactsGameFacade {
     constructor(
-        players: List<ContactsPlayer>,
+        playerIds: List<ContactsBoardState.PlayerId>,
         config: ContactsBoardState.ContactsGameConfig,
     ) : this(
-        MutableStateFlow(createInitialState(players, config)),
+        MutableStateFlow(createInitialState(playerIds, config)),
         MutableStateFlow(listOf()),
     )
 
@@ -29,7 +29,7 @@ class ContactsGameFacadeImpl(
 
 
     override suspend fun action(
-        player: ContactsBoardState.Player,
+        playerId: ContactsBoardState.PlayerId,
         actionType: ContactsBoardState.ActionType,
         playerContacts: Set<ContactsBoardState.ContactId>,
         otherContacts: Set<ContactsBoardState.ContactId>,
@@ -37,7 +37,7 @@ class ContactsGameFacadeImpl(
         val currentState = this@ContactsGameFacadeImpl.gameState.value
         return try {
             val nextState = currentState.applyAction(
-                player = player,
+                playerId = playerId,
                 actionType = actionType,
                 playerContacts = playerContacts,
                 otherContacts = otherContacts,
@@ -58,11 +58,11 @@ class ContactsGameFacadeImpl(
     }
 
     fun sendMessage(
-        player: ContactsBoardState.Player,
+        playerId: ContactsBoardState.PlayerId,
         text: String,
     ) {
         val logTokens = LogBuilder().apply {
-            player(player)
+            player(playerId)
             text(text)
         }.build()
         _logs.value += GameLogEntry(
@@ -81,22 +81,17 @@ class ContactsGameFacadeImpl(
 
     private companion object {
         fun createInitialState(
-            players: List<ContactsPlayer>,
+            playerIds: List<ContactsBoardState.PlayerId>,
             config: ContactsBoardState.ContactsGameConfig,
         ): ContactsGameState {
-            require(players.isNotEmpty()) { "At least one player is required" }
-            require(players.all { it.username.isNotBlank() }) { "Player usernames must not be blank" }
-            require(players.all { it.uid.isNotBlank() }) { "Player UIDs must not be blank" }
-            require(players.map { it.username.lowercase() }.distinct().size == players.size) {
-                "Player usernames must be unique"
+            require(playerIds.isNotEmpty()) { "At least one player is required" }
+            require(playerIds.all { it.value.isNotBlank() }) { "Player IDs must not be blank" }
+            require(playerIds.map { it.value.lowercase() }.distinct().size == playerIds.size) {
+                "Player IDs must be unique"
             }
-            val uids = players.map(ContactsPlayer::uid)
-            require(uids.distinct().size == uids.size) { "Player UIDs must be unique" }
-
-            val playerIds = players.map(ContactsPlayer::playerId)
             return ContactsGameState(
                 board = ContactsBoardState.create(playerIds, config),
-                players = players,
+                players = playerIds,
                 gamePhase = StandardTurn(playerIds.first()),
             )
         }

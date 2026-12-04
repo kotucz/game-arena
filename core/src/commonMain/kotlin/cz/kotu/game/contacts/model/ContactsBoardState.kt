@@ -37,8 +37,8 @@ data class ContactsBoardState internal constructor(
 
     @Serializable
     @JvmInline
-    value class Player(
-        val username: String,
+    value class PlayerId(
+        val value: String,
     )
 
     @Serializable
@@ -46,7 +46,7 @@ data class ContactsBoardState internal constructor(
         val type: BonusType,
         val state: BonusState = BonusState.Locked,
         val unlockNumber: Int? = null,
-        val player: Player? = null,
+        val playerId: PlayerId? = null,
     )
 
     @Serializable
@@ -115,7 +115,7 @@ data class ContactsBoardState internal constructor(
 
     @Serializable
     data class Rack(
-        val owner: Player,
+        val owner: PlayerId,
         val contactIds: List<ContactId>,
         val hints: Map<ContactId, String> = emptyMap(),
     ) {
@@ -129,8 +129,8 @@ data class ContactsBoardState internal constructor(
      **/
     @Serializable
     data class ResolveMultiConnect(
-        val originalPlayer: Player,
-        val targetPlayer: Player,
+        val originalPlayerId: PlayerId,
+        val targetPlayerId: PlayerId,
         val originalContact: ContactId,
         val targetContacts: Set<ContactId>,
     )
@@ -147,9 +147,9 @@ data class ContactsBoardState internal constructor(
             solved = emptySet(),
         )
 
-        fun create(players: List<Player>, config: ContactsGameConfig): ContactsBoardState {
+        fun create(playerIds: List<PlayerId>, config: ContactsGameConfig): ContactsBoardState {
             val numRacks = 4
-            require(players.isNotEmpty()) { "At least one player is required" }
+            require(playerIds.isNotEmpty()) { "At least one player is required" }
             require(config.yellowCount >= 0) { "yellowCount must not be negative" }
             require(config.redCount >= 0) { "redCount must not be negative" }
             require(config.yellowCount + config.redCount < config.blueCount) {
@@ -189,7 +189,7 @@ data class ContactsBoardState internal constructor(
 
             val contactsById = pool.associateBy { it.id }
             val racks = rackContacts.mapIndexed { index, contacts ->
-                val player = players[index % players.size]
+                val player = playerIds[index % playerIds.size]
                 Rack(
                     owner = player,
                     contactIds = contacts.sortedBy { contactsById.getValue(it) },
@@ -197,23 +197,23 @@ data class ContactsBoardState internal constructor(
             }
 
             val lockedBonusTypes = BonusType.entries.shuffled()
-            val unlockNumbers = (1..config.blueCount).shuffled().take(players.size)
-            val lockedBonuses = List(players.size) { i ->
+            val unlockNumbers = (1..config.blueCount).shuffled().take(playerIds.size)
+            val lockedBonuses = List(playerIds.size) { i ->
                 Bonus(
                     type = lockedBonusTypes[i % lockedBonusTypes.size],
                     state = BonusState.Locked,
                     unlockNumber = unlockNumbers[i],
-                    player = null,
+                    playerId = null,
                 )
             }
 
-            val playerBonuses = players.flatMap { player ->
+            val playerBonuses = playerIds.flatMap { player ->
                 val rackCount = racks.count { it.owner == player }
                 buildList {
                     repeat(rackCount) {
-                        add(Bonus(type = BonusType.Hint, state = BonusState.Ready, unlockNumber = null, player = player))
+                        add(Bonus(type = BonusType.Hint, state = BonusState.Ready, unlockNumber = null, playerId = player))
                     }
-                    add(Bonus(type = BonusType.OtherDouble, state = BonusState.Ready, unlockNumber = null, player = player))
+                    add(Bonus(type = BonusType.OtherDouble, state = BonusState.Ready, unlockNumber = null, playerId = player))
                 }
             }
 
@@ -230,9 +230,9 @@ data class ContactsBoardState internal constructor(
 
     internal fun ContactQuery.unsolved(): ContactQuery = filter { !isSolved(it) }
 
-    internal fun ContactQuery.ownedBy(player: Player): ContactQuery = filter { isOwnedBy(player, it) }
+    internal fun ContactQuery.ownedBy(playerId: PlayerId): ContactQuery = filter { isOwnedBy(playerId, it) }
 
-    internal fun ContactQuery.ownedByOthers(player: Player): ContactQuery = filter { isOwnedByAnotherPlayer(player, it) }
+    internal fun ContactQuery.ownedByOthers(playerId: PlayerId): ContactQuery = filter { isOwnedByAnotherPlayer(playerId, it) }
 
     internal fun ContactQuery.excludingReds(): ContactQuery = filter { it.type != ContactType.Red }
 
@@ -248,47 +248,47 @@ data class ContactsBoardState internal constructor(
         return requireNotNull(contact(contactId)) { "Unknown contact id: $contactId" }
     }
 
-    fun hasUnsolvedContacts(player: Player): Boolean {
-        return contacts().ownedBy(player).unsolved().any()
+    fun hasUnsolvedContacts(playerId: PlayerId): Boolean {
+        return contacts().ownedBy(playerId).unsolved().any()
     }
 
-    fun unsolvedContacts(player: Player): List<Contact> {
-        return contacts().ownedBy(player).unsolved().toList()
+    fun unsolvedContacts(playerId: PlayerId): List<Contact> {
+        return contacts().ownedBy(playerId).unsolved().toList()
     }
 
-    fun hasUnsolvedMatchOnAnotherPlayer(player: Player, contact: Contact): Boolean {
-        return contacts().unsolved().ownedByOthers(player).matching(contact).any()
+    fun hasUnsolvedMatchOnAnotherPlayer(playerId: PlayerId, contact: Contact): Boolean {
+        return contacts().unsolved().ownedByOthers(playerId).matching(contact).any()
     }
 
-    fun canStandardConnect(player: Player): Boolean {
-        return contacts().unsolved().ownedBy(player).excludingReds()
-            .any { hasUnsolvedMatchOnAnotherPlayer(player, it) }
+    fun canStandardConnect(playerId: PlayerId): Boolean {
+        return contacts().unsolved().ownedBy(playerId).excludingReds()
+            .any { hasUnsolvedMatchOnAnotherPlayer(playerId, it) }
     }
 
     /** Complete selections for each matching group the player can solo connect. */
-    fun soloConnectRestGroups(player: Player): List<Set<ContactId>> {
-        return contacts().unsolved().ownedBy(player).excludingReds().groupBy { it.matchKey }.values
-            .filter { canSoloConnectRest(player, it.first()) }
+    fun soloConnectRestGroups(playerId: PlayerId): List<Set<ContactId>> {
+        return contacts().unsolved().ownedBy(playerId).excludingReds().groupBy { it.matchKey }.values
+            .filter { canSoloConnectRest(playerId, it.first()) }
             .map { contacts -> contacts.map { it.id }.toSet() }
     }
 
-    fun canSoloConnectRest(player: Player): Boolean {
-        return soloConnectRestGroups(player).isNotEmpty()
+    fun canSoloConnectRest(playerId: PlayerId): Boolean {
+        return soloConnectRestGroups(playerId).isNotEmpty()
     }
 
     /** Whether the player owns every unsolved contact matching this non-Red contact. */
-    fun canSoloConnectRest(player: Player, contact: Contact): Boolean {
-        return contact.type != ContactType.Red && !isSolved(contact) && isOwnedBy(player, contact) &&
-            !hasUnsolvedMatchOnAnotherPlayer(player, contact)
+    fun canSoloConnectRest(playerId: PlayerId, contact: Contact): Boolean {
+        return contact.type != ContactType.Red && !isSolved(contact) && isOwnedBy(playerId, contact) &&
+            !hasUnsolvedMatchOnAnotherPlayer(playerId, contact)
     }
 
-    fun canFinishReds(player: Player): Boolean {
-        val remainingContacts = unsolvedContacts(player)
+    fun canFinishReds(playerId: PlayerId): Boolean {
+        val remainingContacts = unsolvedContacts(playerId)
         return remainingContacts.isNotEmpty() && remainingContacts.all { it.type == ContactType.Red }
     }
 
-    fun playerRacks(player: Player): List<Rack> {
-        return racks.filter { it.owner == player }
+    fun playerRacks(playerId: PlayerId): List<Rack> {
+        return racks.filter { it.owner == playerId }
     }
 
     fun rackContacts(rack: Rack): List<Contact> {
@@ -303,16 +303,16 @@ data class ContactsBoardState internal constructor(
         return isSolved(contact.id)
     }
 
-    fun isOwnedBy(player: Player, contact: Contact): Boolean {
-        return racks.any { it.owner == player && contact.id in it.contactIds }
+    fun isOwnedBy(playerId: PlayerId, contact: Contact): Boolean {
+        return racks.any { it.owner == playerId && contact.id in it.contactIds }
     }
 
-    fun isOwnedByAnotherPlayer(player: Player, contact: Contact): Boolean {
-        return racks.any { it.owner != player && contact.id in it.contactIds }
+    fun isOwnedByAnotherPlayer(playerId: PlayerId, contact: Contact): Boolean {
+        return racks.any { it.owner != playerId && contact.id in it.contactIds }
     }
 
-    fun isContactVisibleToPlayer(contact: Contact, player: Player): Boolean {
-        return isOwnedBy(player, contact) || isSolved(contact)
+    fun isContactVisibleToPlayer(contact: Contact, playerId: PlayerId): Boolean {
+        return isOwnedBy(playerId, contact) || isSolved(contact)
     }
 
     fun getHint(contact: Contact): String? {
@@ -372,22 +372,22 @@ data class ContactsBoardState internal constructor(
     }
 
     /** Returns true if the player has at least one Ready bonus of [type] they can use.
-     *  A bonus is usable if it is owned by [player] or is common (player == null). */
-    fun hasAvailableBonus(player: Player, type: BonusType): Boolean {
+     *  A bonus is usable if it is owned by [playerId] or is common (player == null). */
+    fun hasAvailableBonus(playerId: PlayerId, type: BonusType): Boolean {
         return bonuses.any {
             it.type == type &&
                 it.state == BonusState.Ready &&
-                (it.player == null || it.player == player)
+                (it.playerId == null || it.playerId == playerId)
         }
     }
 
-    /** Consumes the first eligible Ready bonus of [type] for [player] (own or common),
+    /** Consumes the first eligible Ready bonus of [type] for [playerId] (own or common),
      *  transitioning it to [BonusState.Used]. */
-    fun withConsumedBonus(player: Player, type: BonusType): ContactsBoardState {
+    fun withConsumedBonus(playerId: PlayerId, type: BonusType): ContactsBoardState {
         val idx = bonuses.indexOfFirst {
             it.type == type &&
                 it.state == BonusState.Ready &&
-                (it.player == null || it.player == player)
+                (it.playerId == null || it.playerId == playerId)
         }
         if (idx < 0) return this
         val updated = bonuses.toMutableList()
@@ -395,15 +395,15 @@ data class ContactsBoardState internal constructor(
         return copy(bonuses = updated)
     }
 
-    fun hasAvailableHintBonus(player: Player) = hasAvailableBonus(player, BonusType.Hint)
-    fun hasAvailableOtherDoubleBonus(player: Player) = hasAvailableBonus(player, BonusType.OtherDouble)
-    fun hasAvailableOtherTripleBonus(player: Player) = hasAvailableBonus(player, BonusType.OtherTriple)
-    fun hasAvailableMyDoubleBonus(player: Player) = hasAvailableBonus(player, BonusType.MyDouble)
+    fun hasAvailableHintBonus(playerId: PlayerId) = hasAvailableBonus(playerId, BonusType.Hint)
+    fun hasAvailableOtherDoubleBonus(playerId: PlayerId) = hasAvailableBonus(playerId, BonusType.OtherDouble)
+    fun hasAvailableOtherTripleBonus(playerId: PlayerId) = hasAvailableBonus(playerId, BonusType.OtherTriple)
+    fun hasAvailableMyDoubleBonus(playerId: PlayerId) = hasAvailableBonus(playerId, BonusType.MyDouble)
 
-    fun withConsumedHintBonus(player: Player) = withConsumedBonus(player, BonusType.Hint)
-    fun withConsumedOtherDoubleBonus(player: Player) = withConsumedBonus(player, BonusType.OtherDouble)
-    fun withConsumedOtherTripleBonus(player: Player) = withConsumedBonus(player, BonusType.OtherTriple)
-    fun withConsumedMyDoubleBonus(player: Player) = withConsumedBonus(player, BonusType.MyDouble)
+    fun withConsumedHintBonus(playerId: PlayerId) = withConsumedBonus(playerId, BonusType.Hint)
+    fun withConsumedOtherDoubleBonus(playerId: PlayerId) = withConsumedBonus(playerId, BonusType.OtherDouble)
+    fun withConsumedOtherTripleBonus(playerId: PlayerId) = withConsumedBonus(playerId, BonusType.OtherTriple)
+    fun withConsumedMyDoubleBonus(playerId: PlayerId) = withConsumedBonus(playerId, BonusType.MyDouble)
 
     fun withBonuses(bonuses: List<Bonus>): ContactsBoardState {
         return copy(bonuses = bonuses)

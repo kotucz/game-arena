@@ -26,12 +26,12 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.Icon
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -48,9 +48,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.DefaultShadowColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -60,7 +60,6 @@ import cz.kotu.game.contacts.model.ContactsBoardState
 import cz.kotu.game.contacts.model.ContactsGameDetails
 import cz.kotu.game.contacts.model.ContactsGameOverReason
 import cz.kotu.game.contacts.model.ContactsGameState
-import cz.kotu.game.contacts.model.ContactsPlayer
 import cz.kotu.game.contacts.model.GameLogEntry
 import cz.kotu.game.contacts.model.LogToken
 import cz.kotu.game.contacts.model.PlayerViewState
@@ -75,6 +74,7 @@ import gamearena.app.shared.generated.resources.contacts_action_resolve_multi_co
 import gamearena.app.shared.generated.resources.contacts_action_solo_connect_rest
 import gamearena.app.shared.generated.resources.contacts_action_standard_connect
 import gamearena.app.shared.generated.resources.contacts_action_triple_connect
+import gamearena.app.shared.generated.resources.contacts_bonus_connect_prefix
 import gamearena.app.shared.generated.resources.contacts_bonus_hint
 import gamearena.app.shared.generated.resources.contacts_bonus_my_double
 import gamearena.app.shared.generated.resources.contacts_bonus_other_double
@@ -82,7 +82,6 @@ import gamearena.app.shared.generated.resources.contacts_bonus_other_triple
 import gamearena.app.shared.generated.resources.contacts_bonus_state_locked
 import gamearena.app.shared.generated.resources.contacts_bonus_state_ready
 import gamearena.app.shared.generated.resources.contacts_bonus_state_used
-import gamearena.app.shared.generated.resources.contacts_bonus_connect_prefix
 import gamearena.app.shared.generated.resources.contacts_bonus_unlock_hint
 import gamearena.app.shared.generated.resources.contacts_common_bonuses
 import gamearena.app.shared.generated.resources.contacts_confirm_selection
@@ -137,7 +136,9 @@ fun ContactsPlayerScreen(
 
     val logItemContent: @Composable (GameLogEntry) -> Unit =
         { RichGameLogItem(it, gameState, viewModel.hoveredLogs, gameDetailsState.details) }
-    val aiPanel: (@Composable () -> Unit)? = if (viewModel.hasAiPlayer) {
+    val hasAiPlayer = viewModel.hasAiPlayer &&
+        gameDetailsState.details?.players?.any { it.isAi } == true
+    val aiPanel: (@Composable () -> Unit)? = if (hasAiPlayer) {
         { AiPanel(viewModel.aiPanelViewModel) }
     } else {
         null
@@ -169,10 +170,10 @@ fun ContactsPlayerScreen(
                     ContactsPlayerIdentity(
                         label = stringResource(
                             Res.string.contacts_player,
-                            gameDetailsState.details?.player(player.uid)?.username ?: player.username,
+                            player.displayName(gameDetailsState.details, gameState.players),
                         ),
-                        username = gameDetailsState.details?.player(player.uid)?.username ?: player.username,
-                        pictureUrl = gameDetailsState.details?.player(player.uid)?.pictureUrl,
+                        username = player.displayName(gameDetailsState.details, gameState.players),
+                        pictureUrl = gameDetailsState.details?.player(player)?.pictureUrl,
                     )
 
                     gameDetailsState.error?.let { error ->
@@ -186,7 +187,7 @@ fun ContactsPlayerScreen(
 
                     SolvedContactsPool(gameState.pool)
 
-                    val commonBonuses = gameState.bonuses.filter { it.player == null }
+                    val commonBonuses = gameState.bonuses.filter { it.playerId == null }
                     if (commonBonuses.isNotEmpty()) {
                         CommonBonusesSection(commonBonuses)
                     }
@@ -211,7 +212,7 @@ fun ContactsPlayerScreen(
                         .groupBy { it.owner }
                         .forEach { (owner, racks) ->
                             PlayerRacksGroup(
-                                player = owner,
+                                playerId = owner,
                                 gameDetails = gameDetailsState.details,
                                 racks = racks,
                                 bonuses = gameState.bonuses,
@@ -220,7 +221,7 @@ fun ContactsPlayerScreen(
                                 lastActionResult = gameState.lastActionResult,
                                 hoveredLogs = viewModel.hoveredLogs,
                                 selectedContacts = actionSelectionState.otherContacts,
-                                aiEnabled = viewModel.hasAiPlayer,
+                                aiEnabled = hasAiPlayer,
                                 onContactClick = { contact ->
                                     viewModel.onOtherContactClick(contact)
                                 },
@@ -230,7 +231,7 @@ fun ContactsPlayerScreen(
                     val yourRacks = gameState.racks.filter { it.owner == player }
                     if (yourRacks.isNotEmpty()) {
                         PlayerRacksGroup(
-                            player = player,
+                            playerId = player,
                             gameDetails = gameDetailsState.details,
                             racks = yourRacks,
                             bonuses = gameState.bonuses,
@@ -239,7 +240,7 @@ fun ContactsPlayerScreen(
                             lastActionResult = gameState.lastActionResult,
                             hoveredLogs = viewModel.hoveredLogs,
                             selectedContacts = actionSelectionState.playerContacts,
-                            aiEnabled = viewModel.hasAiPlayer,
+                            aiEnabled = hasAiPlayer,
                             onContactClick = { contact ->
                                 viewModel.onPlayerContactClick(contact)
                             },
@@ -334,14 +335,14 @@ fun ContactsPlayerScreen(
                             is ContactsGameState.PlayerActionStatus.PlayerTurn ->
                                 stringResource(
                                     Res.string.contacts_status_player_turn,
-                                    status.player.displayUsername(gameState.players, gameDetailsState.details),
+                                    status.playerId.displayName(gameDetailsState.details, gameState.players),
                                 )
                             is ContactsGameState.PlayerActionStatus.OriginalContact ->
                                 stringResource(Res.string.contacts_status_original_contact, status.matchKey)
                             is ContactsGameState.PlayerActionStatus.WaitingForMultiConnectResolution ->
                                 stringResource(
                                     Res.string.contacts_status_waiting_for_multi_connect,
-                                    status.player.displayUsername(gameState.players, gameDetailsState.details),
+                                    status.playerId.displayName(gameDetailsState.details, gameState.players),
                                 )
                             is ContactsGameState.PlayerActionStatus.GameOver -> when (status.reason) {
                                 ContactsGameOverReason.AllContactsSolved ->
@@ -491,7 +492,7 @@ private fun CommonBonusesSection(commonBonuses: List<ContactsBoardState.Bonus>) 
 
 @Composable
 private fun PlayerRacksGroup(
-    player: ContactsPlayer,
+    playerId: ContactsBoardState.PlayerId,
     gameDetails: ContactsGameDetails?,
     racks: List<PlayerViewState.Rack>,
     bonuses: List<ContactsBoardState.Bonus>,
@@ -507,22 +508,17 @@ private fun PlayerRacksGroup(
         modifier = Modifier.padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        val profile = gameDetails?.player(player.uid)
+        val profile = gameDetails?.player(playerId)
         val profileUsername = profile?.username?.takeIf { it.isNotBlank() }
-        val rawUsername = player.username
-        val playerTitle = if (profileUsername != null && profileUsername != rawUsername) {
-            "$profileUsername ($rawUsername)"
-        } else {
-            profileUsername ?: rawUsername
-        }
+        val playerTitle = profileUsername ?: playerId.displayName(gameDetails, gameState.players)
 
         ContactsPlayerIdentity(
             label = stringResource(Res.string.contacts_owner, playerTitle),
-            username = profileUsername ?: rawUsername,
+            username = playerTitle,
             pictureUrl = profile?.pictureUrl,
         )
 
-        val playerBonuses = bonuses.filter { it.player == player.playerId }
+        val playerBonuses = bonuses.filter { it.playerId == playerId }
         if (playerBonuses.isNotEmpty()) {
             FlowRow(
                 modifier = Modifier
@@ -878,10 +874,10 @@ private fun ContactTileView(
     }
 }
 
-private fun ContactsBoardState.Player.displayUsername(
-    players: List<ContactsPlayer>,
+private fun ContactsBoardState.PlayerId.displayName(
     gameDetails: ContactsGameDetails?,
-): String {
-    val player = players.firstOrNull { it.playerId == this } ?: return username
-    return gameDetails?.player(player.uid)?.username ?: player.username
-}
+    players: List<ContactsBoardState.PlayerId>,
+): String = gameDetails?.player(this)?.username?.takeIf { it.isNotBlank() }
+    ?: players.indexOf(this).playerLabel()
+
+private fun Int.playerLabel(): String = if (this >= 0) "Player ${this + 1}" else "Player"

@@ -3,7 +3,7 @@ package cz.kotu.game.contacts.model
 import cz.kotu.game.contacts.model.ContactsBoardState.Contact
 import cz.kotu.game.contacts.model.ContactsBoardState.ContactId
 import cz.kotu.game.contacts.model.ContactsBoardState.ContactType
-import cz.kotu.game.contacts.model.ContactsBoardState.Player
+import cz.kotu.game.contacts.model.ContactsBoardState.PlayerId
 import cz.kotu.game.contacts.model.ContactsBoardState.Rack
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -11,8 +11,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ContactsQueryTest {
-    private val alice = Player("alice")
-    private val bob = Player("bob")
+    private val alice = PlayerId("alice")
+    private val bob = PlayerId("bob")
     private val blue = Contact(ContactId(1), 3)
     private val yellow = Contact(ContactId(2), 3, ContactType.Yellow)
     private val red = Contact(ContactId(3), 7, ContactType.Red)

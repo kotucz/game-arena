@@ -3,15 +3,16 @@ package cz.kotu.gamearena
 import cz.kotu.game.contacts.ai.NoopContactsAiStart
 import cz.kotu.game.contacts.model.ContactsBoardState
 import cz.kotu.game.contacts.model.ContactsGameOverReason
-import cz.kotu.game.contacts.model.ContactsPlayer
 import cz.kotu.game.contacts.model.ContactsGameState
 import cz.kotu.gamearena.model.RunningGameStatus
+import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
@@ -22,10 +23,10 @@ import kotlin.time.Instant
 class GamesManagerTest {
 
     private val players = listOf(
-        ContactsPlayer(username = "alice", uid = "uid-alice"),
-        ContactsPlayer(username = "bob", uid = "uid-bob"),
+        ManagedContactsPlayer(ContactsBoardState.PlayerId("alice"), "uid-alice"),
+        ManagedContactsPlayer(ContactsBoardState.PlayerId("bob"), "uid-bob"),
     )
-    private val playerUids = players.mapNotNull(ContactsPlayer::uid)
+    private val playerUids = players.map(ManagedContactsPlayer::firebaseUid)
 
     @Test
     fun createsAndFindsContactsGameByStringId() = runBlocking {
@@ -38,22 +39,18 @@ class GamesManagerTest {
         )
 
         val game = manager.createContactsGameInternal(
-            players = players,
+            playerBindings = players,
             config = ContactsBoardState.ContactsGameConfig(
                 blueCount = 12,
                 yellowCount = 4,
                 redCount = 2,
-            )
+            ),
         )
 
         assertEquals("game-1", game.metadata.id)
         assertEquals(playerUids, game.metadata.playerUids)
         assertEquals(
-            players.map(ContactsPlayer::username),
-            game.contactsGameFacade.gameState.value.players.map { it.username },
-        )
-        assertEquals(
-            players,
+            players.map(ManagedContactsPlayer::playerId),
             game.contactsGameFacade.gameState.value.players,
         )
         assertEquals(createdAt, game.metadata.createdAt)
@@ -68,7 +65,7 @@ class GamesManagerTest {
             contactsAi = NoopContactsAiStart,
         )
         val game = manager.createContactsGameInternal(
-            players = players,
+            playerBindings = players,
             config = ContactsBoardState.ContactsGameConfig(),
         )
 
@@ -76,7 +73,7 @@ class GamesManagerTest {
             listOf("uid-alice"),
             manager.notificationRecipientUids(
                 game,
-                ContactsGameState.GamePhase.StandardTurn(ContactsBoardState.Player("alice")),
+                ContactsGameState.GamePhase.StandardTurn(ContactsBoardState.PlayerId("alice")),
             ),
         )
         assertEquals(
@@ -89,6 +86,42 @@ class GamesManagerTest {
     }
 
     @Test
+    fun persistedPlayerBindingsRestoreByIdRatherThanRosterPosition() = runBlocking {
+        val alice = ContactsBoardState.PlayerId("player-id-alice")
+        val bob = ContactsBoardState.PlayerId("player-id-bob")
+        val state = ContactsGameState.empty().copy(
+            players = listOf(alice, bob),
+        )
+        val bindings = listOf(
+            ManagedContactsPlayer(bob, "uid-bob"),
+            ManagedContactsPlayer(alice, "uid-alice"),
+        )
+        val playersJson = Json.encodeToString(bindings)
+        val record = StoredGame(
+            id = "game-restore",
+            type = "contacts",
+            playersJson = playersJson,
+            createdAtMillis = Instant.parse("2026-08-14T18:30:00Z").toEpochMilliseconds(),
+            stateJson = Json.encodeToString(state),
+        )
+        val gameDao = mockk<GameDao> {
+            coEvery { list() } returns listOf(record)
+        }
+        val manager = GamesManager(
+            gameDao = gameDao,
+            userDao = mockk(),
+            contactsAi = NoopContactsAiStart,
+        )
+
+        manager.restorePersistedGames()
+
+        val restored = requireNotNull(manager.contactsGame("game-restore"))
+        assertEquals(bindings.toSet(), restored.playerBindings.toSet())
+        assertEquals(state.players, restored.contactsGameFacade.gameState.value.players)
+        assertEquals(listOf("uid-bob", "uid-alice"), restored.metadata.playerUids)
+    }
+
+    @Test
     fun createsIndependentGames() = runBlocking {
         val ids = ArrayDeque(listOf("game-1", "game-2"))
         val manager = GamesManager(
@@ -98,20 +131,20 @@ class GamesManagerTest {
         )
 
         val first = manager.createContactsGameInternal(
-            players = players,
+            playerBindings = players,
             config = ContactsBoardState.ContactsGameConfig(
                 blueCount = 12,
                 yellowCount = 4,
                 redCount = 2,
-            )
+            ),
         )
         val second = manager.createContactsGameInternal(
-            players = players,
+            playerBindings = players,
             config = ContactsBoardState.ContactsGameConfig(
                 blueCount = 12,
                 yellowCount = 4,
                 redCount = 2,
-            )
+            ),
         )
 
         assertNotSame(first, second)
@@ -162,12 +195,12 @@ class GamesManagerTest {
         assertEquals(0, emissions[0].size)
 
         manager.createContactsGameInternal(
-            players = players,
+            playerBindings = players,
             config = ContactsBoardState.ContactsGameConfig(
                 blueCount = 12,
                 yellowCount = 4,
                 redCount = 2,
-            )
+            ),
         )
 
         assertEquals(2, emissions.size)

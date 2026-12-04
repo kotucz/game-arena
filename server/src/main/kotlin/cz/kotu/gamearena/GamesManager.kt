@@ -5,9 +5,7 @@ import cz.kotu.game.contacts.ai.ContactsAiStart
 import cz.kotu.game.contacts.model.ContactsBoardState
 import cz.kotu.game.contacts.model.ContactsGameFacade
 import cz.kotu.game.contacts.model.ContactsGameFacadeImpl
-import cz.kotu.game.contacts.model.ContactsPlayer
 import cz.kotu.game.contacts.model.ContactsGameState
-import cz.kotu.game.contacts.model.ContactsGameOverReason
 import cz.kotu.game.contacts.model.ContactsPlayerFacade
 import cz.kotu.game.contacts.model.ContactsPlayerGameAdapter
 import cz.kotu.game.contacts.model.GameLogEntry
@@ -28,6 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -36,6 +35,7 @@ import kotlin.time.Instant
 
 class GamesManager(
     private val idGenerator: () -> String = { UUID.randomUUID().toString() },
+    private val playerIdGenerator: () -> String = { UUID.randomUUID().toString() },
     private val clock: () -> Instant = Clock.System::now,
     private val gameDao: GameDao? = null,
     private val userDao: UserDao,
@@ -52,7 +52,7 @@ class GamesManager(
     val runningGames: Flow<List<RunningGameInfo>> = gamesUpdated.flatMapLatest {
         val gameFlows = games.values.map { game ->
             game.status.map { status ->
-                game.metadata.toRunningGameInfo(status = status)
+                game.toRunningGameInfo(status = status)
             }
         }
         if (gameFlows.isEmpty()) {
@@ -66,42 +66,47 @@ class GamesManager(
         players: List<GamePlayer>,
         config: ContactsBoardState.ContactsGameConfig,
     ): ContactsGame {
-        val users = players.map { gamePlayer ->
-            userDao.findByFirebaseUid(gamePlayer.uid)
+        val playerBindings = players.map { gamePlayer ->
+            val user = userDao.findByFirebaseUid(gamePlayer.uid)
                 ?: throw UnknownPlayerException(gamePlayer.uid)
+            ManagedContactsPlayer(
+                playerId = ContactsBoardState.PlayerId(playerIdGenerator()),
+                firebaseUid = user.firebaseUid,
+                isAi = user.username == GEMINI_AI_USERNAME,
+            )
         }
         return createContactsGameInternal(
-            players = users.map { user -> ContactsPlayer(username = user.username, uid = user.firebaseUid) },
+            playerBindings = playerBindings,
             config = config,
         )
     }
 
     suspend fun createContactsGameInternal(
-        players: List<ContactsPlayer>,
+        playerBindings: List<ManagedContactsPlayer>,
         config: ContactsBoardState.ContactsGameConfig,
     ): ContactsGame = gamesMutex.withLock {
-        require(players.map(ContactsPlayer::uid).distinct().size == players.size) {
+        require(playerBindings.map(ManagedContactsPlayer::firebaseUid).distinct().size == playerBindings.size) {
             "Contacts player UIDs must be unique"
         }
-        require(players.all { it.username.isNotBlank() }) {
-            "Contacts player usernames must not be blank"
+        require(playerBindings.all { it.playerId.value.isNotBlank() }) {
+            "Contacts player IDs must not be blank"
         }
-        require(players.map { it.username.lowercase() }.distinct().size == players.size) {
-            "Contacts player usernames must be unique"
-        }
-        require(players.isNotEmpty()) { "At least one Contacts player is required" }
-        val playerUids = players.map(ContactsPlayer::uid)
+        require(playerBindings.isNotEmpty()) { "At least one Contacts player is required" }
+        val playerIds = playerBindings.map(ManagedContactsPlayer::playerId)
+        require(playerIds.distinct().size == playerIds.size) { "Contacts player IDs must be unique" }
+        val playerUids = playerBindings.map(ManagedContactsPlayer::firebaseUid)
         val metadata = newMetadata(playerUids)
         val impl = ContactsGameFacadeImpl(
-            players,
+            playerIds,
             config,
         )
         val game = ContactsGame(
             metadata = metadata,
-            contactsGameFacade = persistingFacade(metadata, impl),
+            playerBindings = playerBindings,
+            contactsGameFacade = persistingFacade(metadata, playerBindings, impl),
             messageSender = { player, text -> impl.sendMessage(player, text) },
         )
-        persist(metadata, game.contactsGameFacade)
+        persist(metadata, playerBindings, game.contactsGameFacade)
         games[metadata.id] = game
         gamesUpdated.value++
         activate(game)
@@ -131,15 +136,19 @@ class GamesManager(
     fun contactsGame(id: String): ContactsGame? = games[id] as? ContactsGame
 
     fun runningGames(): List<RunningGameInfo> = games.values.map { game ->
-        game.metadata.toRunningGameInfo()
+        game.toRunningGameInfo()
     }
 
-    private suspend fun persist(metadata: GameMetadata, facade: ContactsGameFacade) {
+    private suspend fun persist(
+        metadata: GameMetadata,
+        playerBindings: List<ManagedContactsPlayer>,
+        facade: ContactsGameFacade,
+    ) {
         val dao = gameDao ?: return
         val record = StoredGame(
             id = metadata.id,
             type = metadata.type,
-            playersJson = json.encodeToString(metadata.playerUids),
+            playersJson = encodePlayerBindings(playerBindings),
             createdAtMillis = metadata.createdAt.toEpochMilliseconds(),
             stateJson = json.encodeToString(facade.gameState.value),
             logsJson = json.encodeToString(facade.logs.value),
@@ -148,9 +157,13 @@ class GamesManager(
         dao.upsert(record)
     }
 
-    private fun persistingFacade(metadata: GameMetadata, facade: ContactsGameFacade): ContactsGameFacade {
+    private fun persistingFacade(
+        metadata: GameMetadata,
+        playerBindings: List<ManagedContactsPlayer>,
+        facade: ContactsGameFacade,
+    ): ContactsGameFacade {
         return PersistingContactsGameFacade(facade) {
-            persist(metadata, facade)
+            persist(metadata, playerBindings, facade)
         }
     }
 
@@ -162,19 +175,31 @@ class GamesManager(
                 try {
                     when (record.type) {
                         "contacts" -> {
+                            val playerBindings = decodePlayerBindings(record.playersJson)
                             val metadata = GameMetadata(
                                 id = record.id,
                                 type = record.type,
-                                playerUids = json.decodeFromString<List<String>>(record.playersJson),
+                                playerUids = playerBindings.map(ManagedContactsPlayer::firebaseUid),
                                 createdAt = Instant.fromEpochMilliseconds(record.createdAtMillis),
                             )
                             val impl = ContactsGameFacadeImpl(
                                 initialState = json.decodeFromString<ContactsGameState>(record.stateJson),
                                 initialLogs = json.decodeFromString<List<GameLogEntry>>(record.logsJson),
                             )
+                            val statePlayers = impl.gameState.value.players
+                            check(
+                                playerBindings.size == statePlayers.size &&
+                                    playerBindings.map(ManagedContactsPlayer::playerId).distinct().size == playerBindings.size &&
+                                    playerBindings.map(ManagedContactsPlayer::firebaseUid).distinct().size == playerBindings.size &&
+                                    playerBindings.map(ManagedContactsPlayer::playerId).toSet() == statePlayers.toSet() &&
+                                    statePlayers.distinct().size == statePlayers.size,
+                            ) {
+                                "Persisted Contacts player bindings do not match game ${metadata.id}"
+                            }
                             val game = ContactsGame(
                                 metadata = metadata,
-                                contactsGameFacade = persistingFacade(metadata, impl),
+                                playerBindings = playerBindings,
+                                contactsGameFacade = persistingFacade(metadata, playerBindings, impl),
                                 messageSender = impl::sendMessage,
                             )
                             games[metadata.id] = game
@@ -236,17 +261,17 @@ class GamesManager(
     private fun startAiPlayers(game: ContactsGame) {
         Napier.i("startAiPlayers game $game")
         game.contactsGameFacade.gameState.value.players.forEach { player ->
-            val username = player.username
-            if (username == "ai:gemini") {
-                Napier.i("startAiPlayers $username")
+            val binding = game.playerBindings.firstOrNull { it.playerId == player && it.isAi }
+            if (binding != null) {
+                Napier.i("startAiPlayers $player")
                 val runner = contactsAi.start(
                     coroutineScope = notificationScope,
                     playerFacade = game.aiPlayer(player),
                     sessionId = game.metadata.id,
-                    messageSender = { message -> game.messageSender?.invoke(player.playerId, message) },
+                    messageSender = { message -> game.messageSender?.invoke(player, message) },
                 )
                 if (runner != null) {
-                    game.aiRunners[username] = runner
+                    game.aiRunners[GEMINI_AI_USERNAME] = runner
                 }
             }
         }
@@ -256,18 +281,19 @@ class GamesManager(
         game: ContactsGame,
         phase: ContactsGameState.GamePhase,
     ): List<String> {
-        val state = game.contactsGameFacade.gameState.value
         val recipientPlayers = when (phase) {
             is ContactsGameState.GamePhase.GameOver ->
-                return state.players.map(ContactsPlayer::uid)
+                return game.playerBindings.map(ManagedContactsPlayer::firebaseUid)
+
             is ContactsGameState.GamePhase.ResolveMultiConnect ->
-                listOf(phase.resolveMultiConnect.targetPlayer)
-            is ContactsGameState.GamePhase.StandardTurn -> listOf(phase.activePlayer)
+                listOf(phase.resolveMultiConnect.targetPlayerId)
+
+            is ContactsGameState.GamePhase.StandardTurn -> listOf(phase.activePlayerId)
         }
         return recipientPlayers.map { player ->
-            requireNotNull(state.players.firstOrNull { it.playerId == player }) {
-                "Player ${player.username} is missing from the Contacts roster"
-            }.uid
+            requireNotNull(game.playerBindings.firstOrNull { it.playerId == player }) {
+                "Player ${player.value} is missing from the Contacts roster"
+            }.firebaseUid
         }
     }
 
@@ -276,17 +302,18 @@ class GamesManager(
         phase: ContactsGameState.GamePhase,
     ): Pair<String, String> = when (phase) {
         is ContactsGameState.GamePhase.GameOver -> "Game over" to "The game has ended"
-        is ContactsGameState.GamePhase.ResolveMultiConnect -> "Resolve multi-connect" to "${phase.resolveMultiConnect.targetPlayer.username}, resolve the multi-connect in ${metadata.type}"
+        is ContactsGameState.GamePhase.ResolveMultiConnect -> "Resolve multi-connect" to "Resolve the multi-connect in ${metadata.type}"
         is ContactsGameState.GamePhase.StandardTurn -> "Your turn" to "It is your turn in ${metadata.type} game"
     }
 
-    private fun GameMetadata.toRunningGameInfo(
+    private fun ManagedGame.toRunningGameInfo(
         status: RunningGameStatus = RunningGameStatus.Unknown,
     ) = RunningGameInfo(
-        id = id,
-        type = type,
-        playerUids = playerUids,
-        createdAt = createdAt,
+        id = metadata.id,
+        type = metadata.type,
+        playerUids = metadata.playerUids,
+        playerIdsByUid = playerIdsByUid,
+        createdAt = metadata.createdAt,
         status = status,
     )
 
@@ -298,6 +325,12 @@ class GamesManager(
         } while (games.containsKey(id))
         return GameMetadata(id = id, type = "contacts", playerUids = playerUids, createdAt = clock())
     }
+
+    private fun encodePlayerBindings(bindings: List<ManagedContactsPlayer>): String =
+        json.encodeToString(bindings)
+
+    private fun decodePlayerBindings(playersJson: String): List<ManagedContactsPlayer> =
+        json.decodeFromString(playersJson)
 }
 
 data class GameMetadata(
@@ -310,22 +343,28 @@ data class GameMetadata(
 interface ManagedGame {
     val metadata: GameMetadata
     val status: Flow<RunningGameStatus>
+    val playerIdsByUid: Map<String, String>
+        get() = emptyMap()
 }
 
 data class ContactsGame(
     override val metadata: GameMetadata,
+    internal val playerBindings: List<ManagedContactsPlayer>,
     val contactsGameFacade: ContactsGameFacade,
-    val messageSender: ((ContactsBoardState.Player, String) -> Unit)? = null,
+    val messageSender: ((ContactsBoardState.PlayerId, String) -> Unit)? = null,
     val aiRunners: MutableMap<String, AiPlayerRunner> = mutableMapOf(),
 ) : ManagedGame {
+    override val playerIdsByUid: Map<String, String>
+        get() = playerBindings.associate { it.firebaseUid to it.playerId.value }
 
     override val status: Flow<RunningGameStatus> = contactsGameFacade.gameState.map { state ->
         when (val gamePhase = state.gamePhase) {
             is ContactsGameState.GamePhase.GameOver -> RunningGameStatus.ContactsGameOver(gamePhase.reason)
             is ContactsGameState.GamePhase.ResolveMultiConnect ->
-                RunningGameStatus.ContactsMultiConnectResolution(gamePhase.resolveMultiConnect.targetPlayer)
+                RunningGameStatus.ContactsMultiConnectResolution(gamePhase.resolveMultiConnect.targetPlayerId)
+
             is ContactsGameState.GamePhase.StandardTurn ->
-                RunningGameStatus.ContactsPlayerTurn(gamePhase.activePlayer)
+                RunningGameStatus.ContactsPlayerTurn(gamePhase.activePlayerId)
         }
     }
 
@@ -336,24 +375,33 @@ data class ContactsGame(
     }
 
     fun forUser(firebaseUid: String): ServerContactsGameFacade {
-        val player = contactsGameFacade.gameState.value.players
-            .firstOrNull { it.uid == firebaseUid }
+        val player = playerBindings
+            .firstOrNull { it.firebaseUid == firebaseUid }
             ?: throw UnknownGamePlayerException(firebaseUid)
         return ServerContactsGameFacade(
             ContactsPlayerGameAdapter(
-                player = player,
+                playerId = player.playerId,
                 gameFacade = contactsGameFacade,
             ),
         )
     }
 
-    fun aiPlayer(player: ContactsPlayer): ContactsPlayerFacade {
+    fun aiPlayer(playerId: ContactsBoardState.PlayerId): ContactsPlayerFacade {
         return ContactsPlayerGameAdapter(
-            player = player,
+            playerId = playerId,
             gameFacade = contactsGameFacade,
         )
     }
 }
+
+@Serializable
+data class ManagedContactsPlayer(
+    val playerId: ContactsBoardState.PlayerId,
+    val firebaseUid: String,
+    val isAi: Boolean = false,
+)
+
+private const val GEMINI_AI_USERNAME = "ai:gemini"
 
 class UnknownPlayerException(uid: String) : Exception("Unknown player uid: $uid")
 class UnknownGamePlayerException(uid: String) : Exception("User is not a player in this game: $uid")

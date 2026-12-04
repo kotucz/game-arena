@@ -5,7 +5,7 @@ import cz.kotu.game.contacts.model.ContactsGameState.GamePhase.ResolveMultiConne
 import cz.kotu.game.contacts.model.ContactsGameState.GamePhase.StandardTurn
 
 internal fun ContactsGameState.applyAction(
-    player: ContactsBoardState.Player,
+    playerId: ContactsBoardState.PlayerId,
     actionType: ContactsBoardState.ActionType,
     playerContacts: Set<ContactsBoardState.ContactId>,
     otherContacts: Set<ContactsBoardState.ContactId>,
@@ -24,7 +24,7 @@ internal fun ContactsGameState.applyAction(
                     -> {
                     // TODO verify player is active
 
-                    val result = board.applyActionIds(player, actionType, playerContacts, otherContacts)
+                    val result = board.applyActionIds(playerId, actionType, playerContacts, otherContacts)
                     addRichGameLog(result.logBuilder)
                     return copy(
                         board = result.state,
@@ -40,7 +40,7 @@ internal fun ContactsGameState.applyAction(
             when (actionType) {
                 ContactsBoardState.ActionType.ResolveMultiConnect -> {
                     val result =
-                        board.handleResolveMultiConnect(player, playerContacts.single(), gamePhase.resolveMultiConnect)
+                        board.handleResolveMultiConnect(playerId, playerContacts.single(), gamePhase.resolveMultiConnect)
                     addRichGameLog(result.logBuilder)
                     return copy(
                         board = result.state,
@@ -64,7 +64,7 @@ private fun ContactsGameState.nextGamePhase(
 ): ContactsGameState.GamePhase {
     return when (next) {
         is Next.EndOfTurn -> {
-            nextPhase(newBoard, afterPlayer = next.player)
+            nextPhase(newBoard, afterPlayerId = next.playerId)
         }
 
         is Next.ResolveMultiConnect -> {
@@ -81,14 +81,13 @@ private fun ContactsGameState.nextGamePhase(
 
 private fun ContactsGameState.nextPhase(
     newBoard: ContactsBoardState,
-    afterPlayer: ContactsBoardState.Player,
+    afterPlayerId: ContactsBoardState.PlayerId,
 ): ContactsGameState.GamePhase {
-    val playerIds = players.map(ContactsPlayer::playerId)
-    val afterIndex = playerIds.indexOf(afterPlayer)
-    check(afterIndex >= 0) { "Player ${afterPlayer.username} is missing from the Contacts roster" }
+    val playerIds = players
+    val afterIndex = playerIds.indexOf(afterPlayerId)
+    check(afterIndex >= 0) { "Player ${afterPlayerId.value} is missing from the Contacts roster" }
     for (i in players.indices) {
-        val player = players[(afterIndex + 1 + i) % players.size]
-        val playerId = player.playerId
+        val playerId = players[(afterIndex + 1 + i) % players.size]
         if (newBoard.hasUnsolvedContacts(playerId)) {
             return StandardTurn(playerId)
         }

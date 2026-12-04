@@ -13,7 +13,7 @@ sealed class LogToken {
     @Serializable
     @SerialName("player")
     data class Player(
-        val username: String,
+        val playerId: ContactsBoardState.PlayerId,
     ) : LogToken()
 
     @Serializable
@@ -37,8 +37,8 @@ class LogBuilder {
         tokens.add(LogToken.Text(value))
     }
 
-    fun player(player: ContactsBoardState.Player) {
-        tokens.add(LogToken.Player(username = player.username))
+    fun player(playerId: ContactsBoardState.PlayerId) {
+        tokens.add(LogToken.Player(playerId = playerId))
     }
 
     fun contact(contact: ContactsBoardState.Contact) {

@@ -1,9 +1,9 @@
 package cz.kotu.gamearena
 
-import cz.kotu.game.contacts.model.ContactsGameState
 import cz.kotu.game.contacts.model.ContactsGameDetails
-import cz.kotu.game.contacts.model.ContactsGamePlayer
-import cz.kotu.game.contacts.model.ContactsPlayer
+import cz.kotu.game.contacts.model.ContactsGameState
+import cz.kotu.gamearena.model.RunningGame
+import cz.kotu.gamearena.model.RunningGameStatus
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.defaultRequest
@@ -19,10 +19,14 @@ import io.ktor.http.contentType
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ApplicationTest {
@@ -39,7 +43,7 @@ class ApplicationTest {
                     username = username,
                     usernameLower = username.lowercase(),
                     email = "$username@example.com",
-                )
+                ),
             )
         }
     }
@@ -88,8 +92,8 @@ class ApplicationTest {
                         adminPassword = "test-secret",
                         firebaseConfigFile = File("."),
                         mediaRoot = mediaDirectory,
-                    )
-                )
+                    ),
+                ),
             )
             application { module(component) }
 
@@ -133,7 +137,7 @@ class ApplicationTest {
                 username = "avatar-user",
                 usernameLower = "avatar-user",
                 pictureUrl = pictureUrl,
-            )
+            ),
         )
 
         val response = authClient.get("/api/players")
@@ -168,7 +172,7 @@ class ApplicationTest {
                 username = "test-user",
                 usernameLower = "test-user",
                 pictureUrl = "https://example.com/old-avatar.png",
-            )
+            ),
         )
         val authClient = createAuthenticatedClient(component)
 
@@ -206,26 +210,39 @@ class ApplicationTest {
         val response = authClient.post("/api/games") {
             contentType(ContentType.Application.Json)
             setBody(
-                """{"type":"contacts","players":[{"uid":"uid-alice"},{"uid":"uid-bob"}],"config":"{}"}"""
+                """{"type":"contacts","players":[{"uid":"uid-alice"},{"uid":"uid-bob"}],"config":"{}"}""",
             )
         }
 
         assertEquals(HttpStatusCode.Created, response.status)
         assertEquals(ContentType.Application.Json, response.contentType())
-        assertTrue(response.bodyAsText().contains("\"type\":\"contacts\""))
+        val createdGame = Json.decodeFromString<RunningGame>(response.bodyAsText())
+        assertEquals("contacts", createdGame.type)
+        val createdTurnPlayerId =
+            (createdGame.status as RunningGameStatus.ContactsPlayerTurn).playerId.value
+        assertEquals(
+            "uid-alice",
+            requireNotNull(createdGame.players.single { it.playerId == createdTurnPlayerId }.uid),
+        )
         assertTrue(
             response.bodyAsText().contains(
-                "\"uid\":\"uid-alice\",\"username\":\"alice\",\"pictureUrl\":\"$alicePictureUrl\""
-            )
+                "\"uid\":\"uid-alice\",\"username\":\"alice\",\"pictureUrl\":\"$alicePictureUrl\"",
+            ),
         )
         val storedGame = component.database.gameDao().list().single()
-        assertEquals(listOf("uid-alice", "uid-bob"), Json.decodeFromString<List<String>>(storedGame.playersJson))
-        val storedState = Json.decodeFromString<ContactsGameState>(storedGame.stateJson)
-        assertEquals(listOf("alice", "bob"), storedState.players.map { it.username })
+        val storedBindings = Json.parseToJsonElement(storedGame.playersJson).jsonArray
         assertEquals(
             listOf("uid-alice", "uid-bob"),
-            storedState.players.map(ContactsPlayer::uid),
+            storedBindings.map { it.jsonObject.getValue("firebaseUid").jsonPrimitive.content },
         )
+        val storedState = Json.decodeFromString<ContactsGameState>(storedGame.stateJson)
+        assertEquals(
+            storedState.players.map { it.value }.toSet(),
+            storedBindings.map { it.jsonObject.getValue("playerId").jsonPrimitive.content }.toSet(),
+        )
+        assertFalse(storedState.players.any { it.value == "alice" || it.value == "bob" })
+        assertFalse(storedGame.stateJson.contains("uid-alice"))
+        assertFalse(storedGame.stateJson.contains("uid-bob"))
 
         val response2 = authClient.get("/api/games")
 
@@ -235,10 +252,19 @@ class ApplicationTest {
         assertTrue(body.contains("\"id\":"))
         assertTrue(body.contains("\"type\":\"contacts\""))
         assertTrue(
-            body.contains("\"uid\":\"uid-alice\",\"username\":\"alice\",\"pictureUrl\":\"$alicePictureUrl\"")
+            body.contains("\"uid\":\"uid-alice\",\"username\":\"alice\",\"pictureUrl\":\"$alicePictureUrl\""),
         )
         assertTrue(body.contains("\"uid\":\"uid-bob\",\"username\":\"bob\""))
         assertTrue(body.contains("\"createdAt\":"))
+        val runningGame = Json.decodeFromString<List<RunningGame>>(body).single()
+        storedBindings.forEach { binding ->
+            val uid = binding.jsonObject.getValue("firebaseUid").jsonPrimitive.content
+            val playerId = binding.jsonObject.getValue("playerId").jsonPrimitive.content
+            assertEquals(
+                playerId,
+                requireNotNull(runningGame.players.single { it.uid == uid }.playerId),
+            )
+        }
 
         val gameId = body.substringAfter("\"id\":\"").substringBefore('"')
         val detailsResponse = authClient.get("/api/games/$gameId/contacts")
@@ -247,12 +273,14 @@ class ApplicationTest {
         assertTrue(detailsBody.contains("\"gameId\":\"$gameId\""))
         val details = Json.decodeFromString<ContactsGameDetails>(detailsBody)
         assertEquals(gameId, details.gameId)
+        assertEquals(listOf("alice", "bob"), details.players.map { it.username })
+        assertEquals(storedState.players.toSet(), details.players.map { it.playerId }.toSet())
         assertEquals(
-            listOf(
-                ContactsGamePlayer("uid-alice", "alice", alicePictureUrl),
-                ContactsGamePlayer("uid-bob", "bob"),
-            ),
-            details.players,
+            storedBindings.associate {
+                it.jsonObject.getValue("firebaseUid").jsonPrimitive.content to
+                    it.jsonObject.getValue("playerId").jsonPrimitive.content
+            },
+            details.players.associate { it.uid to it.playerId.value },
         )
     }
 

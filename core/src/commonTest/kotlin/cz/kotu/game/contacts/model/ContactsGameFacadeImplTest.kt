@@ -7,8 +7,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ContactsGameFacadeImplTest {
-    private val alice = ContactsBoardState.Player("alice")
-    private val bob = ContactsBoardState.Player("bob")
+    private val alice = ContactsBoardState.PlayerId("alice")
+    private val bob = ContactsBoardState.PlayerId("bob")
 
     private val aliceContact = ContactsBoardState.Contact(id = ContactsBoardState.ContactId(1), number = 7)
     private val aliceOtherContact = ContactsBoardState.Contact(id = ContactsBoardState.ContactId(2), number = 8)
@@ -24,8 +24,8 @@ class ContactsGameFacadeImplTest {
             ),
             solved = emptySet(),
         ),
-        players = listOf(ContactsPlayer("alice", "uid-alice"), ContactsPlayer("bob", "uid-bob")),
-        gamePhase = StandardTurn(activePlayer = alice),
+        players = listOf(alice, bob),
+        gamePhase = StandardTurn(activePlayerId = alice),
     )
 
     @Test

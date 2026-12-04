@@ -62,7 +62,7 @@ private fun createLocalGame(generation: Int, playerCount: Int): LocalTricksGame 
     val players = (1..playerCount).map { number ->
         TricksPlayer(
             id = TricksPlayerId("local-player-$number"),
-            username = "Player $number",
+            displayName = "Player $number",
         )
     }
     val config = if (playerCount == 3) {
@@ -74,7 +74,7 @@ private fun createLocalGame(generation: Int, playerCount: Int): LocalTricksGame 
     return LocalTricksGame(
         generation = generation,
         players = players,
-        facade = TricksGameFacadeImpl(players = players, config = config),
+        facade = TricksGameFacadeImpl(players = players.map(TricksPlayer::id), config = config),
     )
 }
 

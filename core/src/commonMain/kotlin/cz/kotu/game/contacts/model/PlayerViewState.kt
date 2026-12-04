@@ -5,9 +5,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class PlayerViewState(
-    /** The game roster as visible to this player; account profile data is resolved separately. */
-    val players: List<ContactsPlayer> = emptyList(),
-    val you: ContactsPlayer,
+    val players: List<ContactsBoardState.PlayerId> = emptyList(),
+    val you: ContactsBoardState.PlayerId,
     val pool: List<PoolContact>,
     val racks: List<Rack>,
     val faults: Int,
@@ -33,7 +32,7 @@ data class PlayerViewState(
 
     @Serializable
     data class Rack(
-        val owner: ContactsPlayer,
+        val owner: ContactsBoardState.PlayerId,
         val contacts: List<RackContact>,
     )
 
@@ -41,7 +40,7 @@ data class PlayerViewState(
     companion object {
         fun empty() = PlayerViewState(
             players = emptyList(),
-            you = ContactsPlayer("", ""),
+            you = ContactsBoardState.PlayerId(""),
             pool = listOf(),
             racks = listOf(),
             faults = 0,
@@ -66,7 +65,7 @@ fun PlayerViewState.findContact(contactId: ContactId): PlayerViewState.RackConta
  * Sanitize game state from player's PoV
  */
 fun ContactsGameState.sanitizedPlayerView(
-    player: ContactsBoardState.Player,
+    playerId: ContactsBoardState.PlayerId,
     actions: ContactsGameState.PlayerActions,
 ): PlayerViewState {
 
@@ -74,14 +73,14 @@ fun ContactsGameState.sanitizedPlayerView(
         PlayerViewState.PoolContact(
             value = c.value,
             solved = board.isSolved(c),
-            help = if (!board.isContactVisibleToPlayer(c, player)) "?" else null,
+            help = if (!board.isContactVisibleToPlayer(c, playerId)) "?" else null,
         )
     }
 
     val racks = board.racks.map { rack ->
         val contacts = board.rackContacts(rack).map { c ->
 
-            val visible = board.isContactVisibleToPlayer(c, player)
+            val visible = board.isContactVisibleToPlayer(c, playerId)
 
             val hint = rack.hint(c)
 
@@ -94,8 +93,8 @@ fun ContactsGameState.sanitizedPlayerView(
         }
 
         PlayerViewState.Rack(
-            owner = requireNotNull(players.firstOrNull { it.playerId == rack.owner }) {
-                "Player ${rack.owner.username} is missing from the Contacts roster"
+            owner = requireNotNull(players.firstOrNull { it == rack.owner }) {
+                "Player ${rack.owner.value} is missing from the Contacts roster"
             },
             contacts = contacts,
         )
@@ -103,8 +102,8 @@ fun ContactsGameState.sanitizedPlayerView(
 
     return PlayerViewState(
         players = players,
-        you = requireNotNull(players.firstOrNull { it.playerId == player }) {
-            "Player ${player.username} is missing from the Contacts roster"
+        you = requireNotNull(players.firstOrNull { it == playerId }) {
+            "Player ${playerId.value} is missing from the Contacts roster"
         },
         pool = pool,
         racks = racks,

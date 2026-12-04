@@ -3,42 +3,42 @@ package cz.kotu.game.contacts.model
 // Reducers and action executors operating on immutable ContactsBoardState
 
 fun ContactsBoardState.handleAddHint(
-    player: ContactsBoardState.Player,
+    playerId: ContactsBoardState.PlayerId,
     playerContacts: Set<ContactsBoardState.Contact>,
 ): ActionExecutionResult.Success {
     if (playerContacts.size != 1) throw InvalidActionException("Invalid number of selected contacts")
     val playerContact = playerContacts.single()
     if (!isOwnedBy(
-            player,
+            playerId,
             playerContact,
         )
     ) throw InvalidActionException("Player does not own the selected contact")
     if (isSolved(playerContact)) throw InvalidActionException("Selected contact is already solved")
-    if (!hasAvailableHintBonus(player)) throw InvalidActionException("No Hint bonus available")
-    val newState = this.withConsumedHintBonus(player)
+    if (!hasAvailableHintBonus(playerId)) throw InvalidActionException("No Hint bonus available")
+    val newState = this.withConsumedHintBonus(playerId)
         .withHintFor(playerContact)
         .withLastActionResult(ContactsBoardState.ActionResult())
-    return ActionExecutionResult.Success(newState, Next.EndOfTurn(player)) {
-        player(player)
+    return ActionExecutionResult.Success(newState, Next.EndOfTurn(playerId)) {
+        player(playerId)
         text("hinted")
         contact(playerContact)
     }
 }
 
 fun ContactsBoardState.handleStandardConnect(
-    player: ContactsBoardState.Player,
+    playerId: ContactsBoardState.PlayerId,
     playerContact: ContactsBoardState.Contact,
     otherContact: ContactsBoardState.Contact,
 ): ActionExecutionResult.Success {
     // basic validation
     if (playerContact.type == ContactsBoardState.ContactType.Red) throw InvalidActionException("Red contacts cannot be connected")
     if (!isOwnedBy(
-            player,
+            playerId,
             playerContact,
         )
     ) throw InvalidActionException("Player does not own the selected contact")
     if (!isOwnedByAnotherPlayer(
-            player,
+            playerId,
             otherContact,
         )
     ) throw InvalidActionException("Selected opposing contact is not owned by another player")
@@ -55,10 +55,10 @@ fun ContactsBoardState.handleStandardConnect(
             next = if (boom) {
                 Next.GameOver(ContactsGameOverReason.RedConnected)
             } else {
-                Next.EndOfTurn(player)
+                Next.EndOfTurn(playerId)
             },
         ) {
-            player(player)
+            player(playerId)
             text("mismatched")
             text(playerContact.matchKey)
             text("with")
@@ -69,8 +69,8 @@ fun ContactsBoardState.handleStandardConnect(
 
     val newState = withSolvedContacts(playerContact, otherContact)
         .withLastActionResult(ContactsBoardState.ActionResult())
-    return ActionExecutionResult.Success(newState, next = Next.EndOfTurn(player)) {
-        player(player)
+    return ActionExecutionResult.Success(newState, next = Next.EndOfTurn(playerId)) {
+        player(playerId)
         text("connected")
         contact(playerContact)
         text("with")
@@ -80,7 +80,7 @@ fun ContactsBoardState.handleStandardConnect(
 }
 
 fun ContactsBoardState.handleMultiConnect(
-    player: ContactsBoardState.Player,
+    playerId: ContactsBoardState.PlayerId,
     actionType: ContactsBoardState.ActionType,
     playerContact: ContactsBoardState.Contact,
     otherContacts: Set<ContactsBoardState.Contact>,
@@ -92,14 +92,14 @@ fun ContactsBoardState.handleMultiConnect(
         )
     ) throw InvalidActionException("Invalid number of selected contacts")
     if (!isOwnedBy(
-            player,
+            playerId,
             playerContact,
         )
     ) throw InvalidActionException("Player does not own the selected contact")
     if (playerContact.type == ContactsBoardState.ContactType.Red) throw InvalidActionException("Red contacts cannot be connected")
     if (otherContacts.any {
             !isOwnedByAnotherPlayer(
-                player,
+                playerId,
                 it,
             )
         }) throw InvalidActionException("Selected opposing contact is not owned by another player")
@@ -110,24 +110,24 @@ fun ContactsBoardState.handleMultiConnect(
         ContactsBoardState.ActionType.TripleConnect -> ContactsBoardState.BonusType.OtherTriple
         else -> throw InvalidActionException("Unsupported multi-connect action type: $actionType")
     }
-    if (!hasAvailableBonus(player, bonusType)) throw InvalidActionException("No ${bonusType.name} bonus available")
+    if (!hasAvailableBonus(playerId, bonusType)) throw InvalidActionException("No ${bonusType.name} bonus available")
 
     val targetRack = racks.singleOrNull { rack -> otherContacts.all { it.id in rack.contactIds } }
         ?: throw InvalidActionException("Selected opposing contacts must belong to one rack")
 
-    val newState = withConsumedBonus(player, bonusType)
+    val newState = withConsumedBonus(playerId, bonusType)
     return ActionExecutionResult.Success(
         newState,
         next = Next.ResolveMultiConnect(
             resolveMultiConnect = ContactsBoardState.ResolveMultiConnect(
-                originalPlayer = player,
-                targetPlayer = targetRack.owner,
+                originalPlayerId = playerId,
+                targetPlayerId = targetRack.owner,
                 originalContact = playerContact.id,
                 targetContacts = otherContacts.map { it.id }.toSet(),
             ),
         ),
     ) {
-        player(player)
+        player(playerId)
         text("connecting")
         text(playerContact.matchKey)
         text("with")
@@ -139,7 +139,7 @@ fun ContactsBoardState.handleMultiConnect(
 }
 
 fun ContactsBoardState.handleMyDoubleConnect(
-    player: ContactsBoardState.Player,
+    playerId: ContactsBoardState.PlayerId,
     actionType: ContactsBoardState.ActionType,
     playerContacts: Set<ContactsBoardState.Contact>,
     otherContact: ContactsBoardState.Contact,
@@ -149,25 +149,25 @@ fun ContactsBoardState.handleMyDoubleConnect(
     }
     if (playerContacts.any {
             !isOwnedBy(
-                player,
+                playerId,
                 it,
             )
         }) throw InvalidActionException("Player does not own the selected contact")
     if (!isOwnedByAnotherPlayer(
-            player,
+            playerId,
             otherContact,
         )
     ) throw InvalidActionException("Selected opposing contact is not owned by another player")
     if (playerContacts.any(::isSolved) || isSolved(otherContact)) throw InvalidActionException("Selected contact is already solved")
-    if (!hasAvailableMyDoubleBonus(player)) throw InvalidActionException("No MyDouble bonus available")
+    if (!hasAvailableMyDoubleBonus(playerId)) throw InvalidActionException("No MyDouble bonus available")
 
     val playerContact = playerContacts.firstOrNull { contactsMatch(it, otherContact) } ?: playerContacts.first()
     // Consume bonus then delegate to standard connect handler
-    return withConsumedMyDoubleBonus(player).handleStandardConnect(player, playerContact, otherContact)
+    return withConsumedMyDoubleBonus(playerId).handleStandardConnect(playerId, playerContact, otherContact)
 }
 
 fun ContactsBoardState.handleSoloConnectRest(
-    player: ContactsBoardState.Player,
+    playerId: ContactsBoardState.PlayerId,
     playerContacts: Set<ContactsBoardState.Contact>,
 ): ActionExecutionResult.Success {
     // replicate previous solo connect validation
@@ -177,28 +177,28 @@ fun ContactsBoardState.handleSoloConnectRest(
             .toSet().size != 1) throw InvalidActionException("Selected contacts must have the same number or all yellow")
     if (playerContacts.any {
             !isOwnedBy(
-                player,
+                playerId,
                 it,
             ) || isSolved(it)
         }) throw InvalidActionException("Selected contact must be an unsolved contact owned by the player")
     val selectedContact = playerContacts.first()
-    if (!canSoloConnectRest(player, selectedContact)) throw InvalidActionException("Some other player still has that contact")
+    if (!canSoloConnectRest(playerId, selectedContact)) throw InvalidActionException("Some other player still has that contact")
     val remainingOwnedContacts = with(this) {
-        contacts().ownedBy(player).unsolved().matching(selectedContact).toSet()
+        contacts().ownedBy(playerId).unsolved().matching(selectedContact).toSet()
     }
     if (playerContacts != remainingOwnedContacts) throw InvalidActionException("All remaining contacts with the number must be selected")
 
     val newState = withSolvedContacts(playerContacts)
         .withLastActionResult(ContactsBoardState.ActionResult())
-    return ActionExecutionResult.Success(newState, Next.EndOfTurn(player)) {
-        player(player)
+    return ActionExecutionResult.Success(newState, Next.EndOfTurn(playerId)) {
+        player(playerId)
         text("solo connected")
         contacts(playerContacts)
     }
 }
 
 fun ContactsBoardState.handleFinishReds(
-    player: ContactsBoardState.Player,
+    playerId: ContactsBoardState.PlayerId,
     playerContacts: Set<ContactsBoardState.Contact>,
 ): ActionExecutionResult.Success {
     // replicate previous finish reds validation
@@ -206,46 +206,46 @@ fun ContactsBoardState.handleFinishReds(
     if (playerContacts.any { it.type != ContactsBoardState.ContactType.Red }) throw InvalidActionException("All selected contacts must be red")
     if (playerContacts.any {
             !isOwnedBy(
-                player,
+                playerId,
                 it,
             ) || isSolved(it)
         }) throw InvalidActionException("Selected contact must be an unsolved contact owned by the player")
-    if (!canFinishReds(player)) throw InvalidActionException("All other contacts must be solved")
-    if (playerContacts != unsolvedContacts(player).toSet()) throw InvalidActionException("All remaining red contacts must be selected")
+    if (!canFinishReds(playerId)) throw InvalidActionException("All other contacts must be solved")
+    if (playerContacts != unsolvedContacts(playerId).toSet()) throw InvalidActionException("All remaining red contacts must be selected")
 
     val newState = withSolvedContacts(playerContacts)
         .withLastActionResult(ContactsBoardState.ActionResult())
-    return ActionExecutionResult.Success(newState, Next.EndOfTurn(player)) {
-        player(player)
+    return ActionExecutionResult.Success(newState, Next.EndOfTurn(playerId)) {
+        player(playerId)
         text("finished reds")
         contacts(playerContacts)
     }
 }
 
 fun ContactsBoardState.handleResolveMultiConnect(
-    player: ContactsBoardState.Player,
+    playerId: ContactsBoardState.PlayerId,
     targetContact: ContactsBoardState.ContactId,
     resolveMultiConnect: ContactsBoardState.ResolveMultiConnect,
 ): ActionExecutionResult.Success {
-    if (resolveMultiConnect.targetPlayer != player) throw InvalidActionException("Only the target player can resolve the multi-connect")
+    if (resolveMultiConnect.targetPlayerId != playerId) throw InvalidActionException("Only the target player can resolve the multi-connect")
     if (targetContact !in resolveMultiConnect.targetContacts) throw InvalidActionException("Selected contact is not a multi-connect target")
 
     val originalContact = requireContact(resolveMultiConnect.originalContact)
     // determine original player
-    val originalPlayer = resolveMultiConnect.originalPlayer
+    val originalPlayer = resolveMultiConnect.originalPlayerId
 
     // Resolve with exactly same validation/result as a normal StandardConnect made by the original contact's owner
     return handleStandardConnect(originalPlayer, originalContact, requireContact(targetContact))
 }
 
 fun ContactsBoardState.applyActionIds(
-    player: ContactsBoardState.Player,
+    playerId: ContactsBoardState.PlayerId,
     actionType: ContactsBoardState.ActionType,
     playerContacts: Set<ContactsBoardState.ContactId>,
     otherContacts: Set<ContactsBoardState.ContactId>,
 ): ActionExecutionResult.Success {
     return applyAction(
-        player = player,
+        playerId = playerId,
         actionType = actionType,
         playerContacts = playerContacts.map { requireContact(it) }.toSet(),
         otherContacts = otherContacts.map { requireContact(it) }.toSet(),
@@ -253,7 +253,7 @@ fun ContactsBoardState.applyActionIds(
 }
 
 fun ContactsBoardState.applyAction(
-    player: ContactsBoardState.Player,
+    playerId: ContactsBoardState.PlayerId,
     actionType: ContactsBoardState.ActionType,
     playerContacts: Set<ContactsBoardState.Contact>,
     otherContacts: Set<ContactsBoardState.Contact>,
@@ -270,26 +270,26 @@ fun ContactsBoardState.applyAction(
     }
 
     return when (actionType) {
-        ContactsBoardState.ActionType.AddHint -> handleAddHint(player, playerContacts)
+        ContactsBoardState.ActionType.AddHint -> handleAddHint(playerId, playerContacts)
         ContactsBoardState.ActionType.StandardConnect -> handleStandardConnect(
-            player,
+            playerId,
             playerContacts.single(),
             otherContacts.single(),
         )
 
         ContactsBoardState.ActionType.DoubleConnect,
         ContactsBoardState.ActionType.TripleConnect,
-            -> handleMultiConnect(player, actionType, playerContacts.single(), otherContacts)
+            -> handleMultiConnect(playerId, actionType, playerContacts.single(), otherContacts)
 
         ContactsBoardState.ActionType.MyDoubleConnect -> handleMyDoubleConnect(
-            player,
+            playerId,
             actionType,
             playerContacts,
             otherContacts.single(),
         )
 
-        ContactsBoardState.ActionType.SoloConnectRest -> handleSoloConnectRest(player, playerContacts)
-        ContactsBoardState.ActionType.FinishReds -> handleFinishReds(player, playerContacts)
+        ContactsBoardState.ActionType.SoloConnectRest -> handleSoloConnectRest(playerId, playerContacts)
+        ContactsBoardState.ActionType.FinishReds -> handleFinishReds(playerId, playerContacts)
         ContactsBoardState.ActionType.ResolveMultiConnect -> throw InvalidActionException("Use handleResolveMultiConnect")
     }
 }

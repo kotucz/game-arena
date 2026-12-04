@@ -27,7 +27,7 @@ sealed class TricksGamePhase {
 
 @Serializable
 data class TricksGameState(
-    val players: List<TricksPlayer>,
+    val players: List<TricksPlayerId>,
     val hands: Map<TricksPlayerId, List<Card>>,
     val currentTrick: Trick = Trick(),
     val completedTricks: List<CompletedTrick> = emptyList(),
@@ -40,7 +40,7 @@ data class TricksGameState(
         completedTricks.count { it.winner == playerId }
 
     fun allTricksWon(): Map<TricksPlayerId, Int> =
-        players.associate { it.id to tricksWon(it.id) }
+        players.associateWith(::tricksWon)
 
     fun goalAchieved(playerId: TricksPlayerId, goal: TricksGoal): Boolean? {
         return when (goal) {

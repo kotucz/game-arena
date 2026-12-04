@@ -16,8 +16,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -101,9 +101,10 @@ fun RichGameLogItem(
                         }
 
                         is LogToken.Player -> {
-                            val uid = gameState.players.firstOrNull { it.username == token.username }?.uid
-                            val profile = uid?.let { gameDetails?.player(it) }
-                            val username = profile?.username ?: token.username
+                            val profile = gameDetails?.player(token.playerId)
+                            val playerIndex = gameState.players.indexOf(token.playerId)
+                            val username = profile?.username
+                                ?: if (playerIndex >= 0) "Player ${playerIndex + 1}" else "Player"
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),

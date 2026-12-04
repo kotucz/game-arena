@@ -24,13 +24,13 @@ fun MultiPlayerScreen(
 
     SideBySideScreens(
         items = viewModel.players,
-        itemKey = { it.username },
+        itemKey = { it.playerId.value },
     ) { player ->
         val playerViewModel: ContactsPlayerViewModel = viewModel(
-            key = player.username,
+            key = player.playerId.value,
             initializer = {
                 ContactsPlayerViewModel(
-                    gameFacade = viewModel.gameFacadeForPlayer(player.username),
+                    gameFacade = viewModel.gameFacadeForPlayer(player),
                     aiPlayerAdapter = remoteGameId.takeIf(String::isNotBlank)?.let { gameId ->
                         AiPlayerAdapter(
                             aiClient = appComponent.aiClient,

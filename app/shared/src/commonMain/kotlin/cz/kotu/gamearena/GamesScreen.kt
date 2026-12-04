@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import cz.kotu.game.contacts.formatLocalUi
 import cz.kotu.game.contacts.model.ContactsGameOverReason
 import cz.kotu.gamearena.model.RunningGame
+import cz.kotu.gamearena.model.RunningGamePlayer
 import cz.kotu.gamearena.model.RunningGameStatus
 import gamearena.app.shared.generated.resources.Res
 import gamearena.app.shared.generated.resources.arena_create_contacts_game
@@ -344,18 +345,27 @@ private fun RunningGameCard(
                 }
             }
             Text(stringResource(Res.string.arena_created, game.createdAt.formatLocalUi()))
-            Text(stringResource(Res.string.arena_status, runningGameStatusText(game.status)))
+            Text(stringResource(Res.string.arena_status, runningGameStatusText(game.status, game.players)))
         }
     }
 }
 
 @Composable
-private fun runningGameStatusText(status: RunningGameStatus): String =
+private fun runningGameStatusText(
+    status: RunningGameStatus,
+    players: List<RunningGamePlayer>,
+): String =
     when (status) {
-        is RunningGameStatus.ContactsPlayerTurn ->
-            stringResource(Res.string.contacts_status_player_turn, status.player.username)
-        is RunningGameStatus.ContactsMultiConnectResolution ->
-            stringResource(Res.string.contacts_status_waiting_for_multi_connect, status.player.username)
+        is RunningGameStatus.ContactsPlayerTurn -> {
+            val playerName = players.firstOrNull { it.playerId == status.playerId.value }?.username
+                ?: "Player"
+            stringResource(Res.string.contacts_status_player_turn, playerName)
+        }
+        is RunningGameStatus.ContactsMultiConnectResolution -> {
+            val playerName = players.firstOrNull { it.playerId == status.playerId.value }?.username
+                ?: "Player"
+            stringResource(Res.string.contacts_status_waiting_for_multi_connect, playerName)
+        }
         is RunningGameStatus.ContactsGameOver -> when (status.reason) {
             ContactsGameOverReason.AllContactsSolved ->
                 stringResource(Res.string.contacts_status_game_over_all_contacts_solved)

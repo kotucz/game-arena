@@ -12,5 +12,5 @@ value class TricksPlayerId(val value: String) {
 @Serializable
 data class TricksPlayer(
     val id: TricksPlayerId,
-    val username: String,
+    val displayName: String,
 )

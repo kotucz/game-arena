@@ -21,11 +21,16 @@ class GamesNetworkProtocolTest {
             id = "game-1",
             type = "gotfive",
             players = listOf(
-                RunningGamePlayer(uid = "uid-alice", username = "alice", pictureUrl = "https://example.com/alice.png"),
-                RunningGamePlayer(username = "bob"),
+                RunningGamePlayer(
+                    playerId = "alice-id",
+                    uid = "uid-alice",
+                    username = "alice",
+                    pictureUrl = "https://example.com/alice.png",
+                ),
+                RunningGamePlayer(playerId = "bob-id", username = "bob"),
             ),
             createdAt = Instant.parse("2026-08-14T18:30:00Z"),
-            status = RunningGameStatus.ContactsPlayerTurn(ContactsBoardState.Player("alice")),
+            status = RunningGameStatus.ContactsPlayerTurn(ContactsBoardState.PlayerId("alice-id")),
         )
 
         val encoded = Json.encodeToString(RunningGame.serializer(), game)
@@ -52,8 +57,18 @@ class GamesNetworkProtocolTest {
         val details = ContactsGameDetails(
             gameId = "game-1",
             players = listOf(
-                ContactsGamePlayer("uid-alice", "alice", "https://example.com/alice.png"),
-                ContactsGamePlayer("uid-guest", "guest", null),
+                ContactsGamePlayer(
+                    playerId = ContactsBoardState.PlayerId("alice"),
+                    uid = "uid-alice",
+                    username = "alice",
+                    pictureUrl = "https://example.com/alice.png",
+                ),
+                ContactsGamePlayer(
+                    playerId = ContactsBoardState.PlayerId("guest"),
+                    uid = "uid-guest",
+                    username = "guest",
+                    isAi = true,
+                ),
             ),
         )
 
@@ -62,6 +77,7 @@ class GamesNetworkProtocolTest {
 
         assertEquals(details, decoded)
         assertEquals("alice", decoded.player("uid-alice")?.username)
-        assertNull(decoded.player("alice"))
+        assertNull(decoded.player(ContactsBoardState.PlayerId("missing")))
+        assertEquals(true, decoded.player("uid-guest")?.isAi)
     }
 }

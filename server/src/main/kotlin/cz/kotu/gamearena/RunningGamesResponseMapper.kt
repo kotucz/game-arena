@@ -2,7 +2,6 @@ package cz.kotu.gamearena
 
 import cz.kotu.game.contacts.model.ContactsGameDetails
 import cz.kotu.game.contacts.model.ContactsGamePlayer
-import cz.kotu.game.contacts.model.ContactsPlayer
 import cz.kotu.gamearena.model.RunningGame
 import cz.kotu.gamearena.model.RunningGamePlayer
 import cz.kotu.gamearena.model.RunningGameStatus
@@ -13,21 +12,26 @@ class RunningGamesResponseMapper(
     suspend fun toResponse(game: RunningGameInfo): RunningGame =
         toResponses(listOf(game)).single()
 
-    suspend fun toResponse(metadata: GameMetadata, status: RunningGameStatus): RunningGame =
-        toResponse(metadata.toRunningGameInfo(status))
+    suspend fun toResponse(
+        metadata: GameMetadata,
+        status: RunningGameStatus,
+        playerIdsByUid: Map<String, String> = emptyMap(),
+    ): RunningGame = toResponse(metadata.toRunningGameInfo(status, playerIdsByUid))
 
     suspend fun toContactsGameDetails(game: ContactsGame): ContactsGameDetails {
-        val players = game.contactsGameFacade.gameState.value.players
-        val playerUids = players.map(ContactsPlayer::uid)
+        val players = game.playerBindings
+        val playerUids = players.map(ManagedContactsPlayer::firebaseUid)
         val usersByUid = usersByUid(playerUids)
         return ContactsGameDetails(
             gameId = game.metadata.id,
             players = players.map { player ->
-                val user = usersByUid[player.uid]
+                val user = usersByUid[player.firebaseUid]
                 ContactsGamePlayer(
-                    uid = player.uid,
-                    username = user?.username ?: player.username,
+                    playerId = player.playerId,
+                    uid = player.firebaseUid,
+                    username = user?.username ?: "Unknown player",
                     pictureUrl = user?.pictureUrl,
+                    isAi = player.isAi,
                 )
             },
         )
@@ -42,6 +46,7 @@ class RunningGamesResponseMapper(
                 players = game.playerUids.map { uid ->
                     val user = usersByUid[uid]
                     RunningGamePlayer(
+                        playerId = game.playerIdsByUid[uid],
                         uid = uid,
                         username = user?.username ?: uid,
                         pictureUrl = user?.pictureUrl,
@@ -59,10 +64,14 @@ class RunningGamesResponseMapper(
         return userDao.findByFirebaseUids(distinctUids).associateBy { it.firebaseUid }
     }
 
-    private fun GameMetadata.toRunningGameInfo(status: RunningGameStatus) = RunningGameInfo(
+    private fun GameMetadata.toRunningGameInfo(
+        status: RunningGameStatus,
+        playerIdsByUid: Map<String, String>,
+    ) = RunningGameInfo(
         id = id,
         type = type,
         playerUids = playerUids,
+        playerIdsByUid = playerIdsByUid,
         createdAt = createdAt,
         status = status,
     )

@@ -6,24 +6,24 @@ import cz.kotu.game.contacts.model.ContactsBoardState.BonusType
 import cz.kotu.game.contacts.model.ContactsBoardState.Contact
 import cz.kotu.game.contacts.model.ContactsBoardState.ContactId
 import cz.kotu.game.contacts.model.ContactsBoardState.ContactType
-import cz.kotu.game.contacts.model.ContactsBoardState.Player
+import cz.kotu.game.contacts.model.ContactsBoardState.PlayerId
 import cz.kotu.game.contacts.model.ContactsBoardState.Rack
 import cz.kotu.game.contacts.model.ContactsBoardState.ResolveMultiConnect
-import cz.kotu.game.contacts.model.ContactsGameState.PlayerActionStatus
 import cz.kotu.game.contacts.model.ContactsGameState.GamePhase
 import cz.kotu.game.contacts.model.ContactsGameState.GamePhase.StandardTurn
+import cz.kotu.game.contacts.model.ContactsGameState.PlayerActionStatus
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ContactsGameStateTest {
 
-    private val alice = Player("alice")
-    private val bob = Player("bob")
+    private val alice = PlayerId("alice")
+    private val bob = PlayerId("bob")
     private val players = listOf(alice, bob)
 
     private fun createBaseState(
@@ -38,26 +38,24 @@ class ContactsGameStateTest {
             ),
             solved = emptySet(),
             bonuses = listOf(
-                ContactsBoardState.Bonus(BonusType.Hint, BonusState.Ready, player = alice),
-                ContactsBoardState.Bonus(BonusType.OtherDouble, BonusState.Ready, player = alice),
-                ContactsBoardState.Bonus(BonusType.OtherTriple, BonusState.Ready, player = alice),
-                ContactsBoardState.Bonus(BonusType.MyDouble, BonusState.Ready, player = alice),
+                ContactsBoardState.Bonus(BonusType.Hint, BonusState.Ready, playerId = alice),
+                ContactsBoardState.Bonus(BonusType.OtherDouble, BonusState.Ready, playerId = alice),
+                ContactsBoardState.Bonus(BonusType.OtherTriple, BonusState.Ready, playerId = alice),
+                ContactsBoardState.Bonus(BonusType.MyDouble, BonusState.Ready, playerId = alice),
             ),
         ),
-        activePlayer: Player = alice,
+        activePlayerId: PlayerId = alice,
     ): ContactsGameState {
         return ContactsGameState(
             board = board,
-            players = players.map {
-                ContactsPlayer(username = it.username, uid = "test:${it.username}")
-            },
-            gamePhase = StandardTurn(activePlayer = activePlayer),
+            players = players,
+            gamePhase = StandardTurn(activePlayerId = activePlayerId),
         )
     }
 
     @Test
     fun activePlayerGetsStandardAvailableActionsWhenNoMultiConnectPending() {
-        val state = createBaseState(activePlayer = alice)
+        val state = createBaseState(activePlayerId = alice)
 
         val actions = state.getAvailablePlayerActions(alice)
 
@@ -177,7 +175,7 @@ class ContactsGameStateTest {
             val board = ContactsBoardState(
                 pool = ownContacts + teammateContact,
                 racks = ownContacts.map { Rack(alice, listOf(it.id)) } +
-                    Rack(bob, listOf(teammateContact.id)),
+                        Rack(bob, listOf(teammateContact.id)),
                 solved = emptySet(),
             )
 
@@ -286,7 +284,7 @@ class ContactsGameStateTest {
             ),
             solved = setOf(solvedBlue.id),
             bonuses = listOf(
-                ContactsBoardState.Bonus(BonusType.Hint, BonusState.Ready, player = alice),
+                ContactsBoardState.Bonus(BonusType.Hint, BonusState.Ready, playerId = alice),
                 ContactsBoardState.Bonus(BonusType.OtherDouble, BonusState.Locked, unlockNumber = 5),
             ),
         )
@@ -294,7 +292,8 @@ class ContactsGameStateTest {
         val actions = state.getAvailablePlayerActions(alice)
         val view = state.sanitizedPlayerView(alice, actions)
         assertEquals(board.bonuses, view.bonuses)
-        val expectedGroups = setOf(setOf(blue.id, matchingBlue.id), setOf(otherBlue.id), setOf(yellow.id, otherYellow.id))
+        val expectedGroups =
+            setOf(setOf(blue.id, matchingBlue.id), setOf(otherBlue.id), setOf(yellow.id, otherYellow.id))
 
         assertEquals(expectedGroups, view.actions.soloConnectRestGroups.toSet())
         assertEquals(expectedGroups.size, view.actions.soloConnectRestGroups.size)
@@ -421,7 +420,7 @@ class ContactsGameStateTest {
 
     @Test
     fun inactivePlayerGetsNoActionsAndTurnStatusWhenNoMultiConnectPending() {
-        val state = createBaseState(activePlayer = alice)
+        val state = createBaseState(activePlayerId = alice)
 
         val actions = state.getAvailablePlayerActions(bob)
 
@@ -440,11 +439,11 @@ class ContactsGameStateTest {
             racks = emptyList(),
             solved = emptySet(),
         )
-        val state = createBaseState(board = board, activePlayer = alice).copy(
+        val state = createBaseState(board = board, activePlayerId = alice).copy(
             gamePhase = GamePhase.ResolveMultiConnect(
                 resolveMultiConnect = ResolveMultiConnect(
-                    originalPlayer = alice,
-                    targetPlayer = bob,
+                    originalPlayerId = alice,
+                    targetPlayerId = bob,
                     originalContact = originalContact.id,
                     targetContacts = setOf(target1, target2),
                 ),
@@ -466,11 +465,11 @@ class ContactsGameStateTest {
             racks = emptyList(),
             solved = emptySet(),
         )
-        val state = createBaseState(board = board, activePlayer = alice).copy(
+        val state = createBaseState(board = board, activePlayerId = alice).copy(
             gamePhase = GamePhase.ResolveMultiConnect(
                 resolveMultiConnect = ResolveMultiConnect(
-                    originalPlayer = alice,
-                    targetPlayer = bob,
+                    originalPlayerId = alice,
+                    targetPlayerId = bob,
                     originalContact = originalContact.id,
                     targetContacts = setOf(ContactId(2)),
                 ),

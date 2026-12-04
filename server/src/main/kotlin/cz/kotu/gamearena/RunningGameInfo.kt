@@ -9,4 +9,5 @@ data class RunningGameInfo(
     val playerUids: List<String>,
     val createdAt: Instant,
     val status: RunningGameStatus,
+    val playerIdsByUid: Map<String, String> = emptyMap(),
 )

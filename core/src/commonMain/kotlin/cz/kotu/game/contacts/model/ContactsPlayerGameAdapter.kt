@@ -5,15 +5,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 
 class ContactsPlayerGameAdapter(
-    val player: ContactsPlayer,
+    val playerId: ContactsBoardState.PlayerId,
     val gameFacade: ContactsGameFacade,
 ) : ContactsPlayerFacade {
-    private val playerId = player.playerId
-
     override val gameState: Flow<PlayerViewState>
         get() = gameFacade.gameState.map { gameState ->
             gameState.sanitizedPlayerView(
-                player = playerId,
+                playerId = playerId,
                 actions = gameState.getAvailablePlayerActions(playerId),
             )
         }
@@ -26,7 +24,7 @@ class ContactsPlayerGameAdapter(
         otherContacts: Set<ContactsBoardState.ContactId>,
     ): Result<Unit> {
         return gameFacade.action(
-            player = playerId,
+            playerId = playerId,
             actionType = actionType,
             playerContacts = playerContacts,
             otherContacts = otherContacts,

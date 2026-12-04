@@ -100,7 +100,11 @@ fun Route.gameRoutes(
             }
             call.respond(
                 HttpStatusCode.Created,
-                runningGamesResponseMapper.toResponse(game.metadata, status = game.status.first()),
+                runningGamesResponseMapper.toResponse(
+                    game.metadata,
+                    status = game.status.first(),
+                    playerIdsByUid = game.playerIdsByUid,
+                ),
             )
         }
 
