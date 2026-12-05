@@ -3,6 +3,8 @@ package cz.kotu.gamearena
 import cz.kotu.game.tricks.model.TricksGameFacadeImpl
 import cz.kotu.game.tricks.model.TricksPlayer
 import cz.kotu.game.tricks.model.TricksPlayerId
+import cz.kotu.gamearena.tricks.ServerTricksGame
+import cz.kotu.gamearena.tricks.TricksGamePersistence
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals

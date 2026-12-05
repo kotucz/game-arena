@@ -186,4 +186,3 @@ interface ManagedGame {
 }
 
 class UnknownPlayerException(uid: String) : Exception("Unknown player uid: $uid")
-class UnknownGamePlayerException(uid: String) : Exception("User is not a player in this game: $uid")

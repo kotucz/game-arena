@@ -1,9 +1,17 @@
-package cz.kotu.gamearena
+package cz.kotu.gamearena.tricks
 
 import cz.kotu.game.tricks.model.TricksGameConfig
 import cz.kotu.game.tricks.model.TricksGameFacadeImpl
 import cz.kotu.game.tricks.model.TricksPlayer
 import cz.kotu.game.tricks.model.TricksPlayerId
+import cz.kotu.gamearena.GamesManager
+import cz.kotu.gamearena.InvalidGameConfigException
+import cz.kotu.gamearena.ManagedGame
+import cz.kotu.gamearena.RunningGamesResponseMapper
+import cz.kotu.gamearena.ServerGameContext
+import cz.kotu.gamearena.ServerGamePlugin
+import cz.kotu.gamearena.StoredGame
+import cz.kotu.gamearena.User
 import cz.kotu.gamearena.model.GameTypes
 import cz.kotu.gamearena.routes.tricksGameRoutes
 import io.ktor.server.routing.Route

@@ -9,6 +9,8 @@ import cz.kotu.game.tricks.model.TricksGameState
 import cz.kotu.game.tricks.model.TricksNetworkAction
 import cz.kotu.game.tricks.model.TricksPlayer
 import cz.kotu.game.tricks.model.TricksPlayerId
+import cz.kotu.gamearena.tricks.ServerTricksGame
+import cz.kotu.gamearena.tricks.UnknownTricksGamePlayerException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

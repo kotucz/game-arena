@@ -1,4 +1,4 @@
-package cz.kotu.gamearena
+package cz.kotu.gamearena.contacts
 
 import cz.kotu.game.contacts.ai.ContactsAiStart
 import cz.kotu.game.contacts.model.ContactsBoardState
@@ -6,6 +6,16 @@ import cz.kotu.game.contacts.model.ContactsGameFacade
 import cz.kotu.game.contacts.model.ContactsGameFacadeImpl
 import cz.kotu.game.contacts.model.ContactsGameState
 import cz.kotu.game.contacts.model.GameLogEntry
+import cz.kotu.gamearena.GameMetadata
+import cz.kotu.gamearena.GamesManager
+import cz.kotu.gamearena.InvalidGameConfigException
+import cz.kotu.gamearena.ManagedGame
+import cz.kotu.gamearena.PushNotificationService
+import cz.kotu.gamearena.RunningGamesResponseMapper
+import cz.kotu.gamearena.ServerGameContext
+import cz.kotu.gamearena.ServerGamePlugin
+import cz.kotu.gamearena.StoredGame
+import cz.kotu.gamearena.User
 import cz.kotu.gamearena.model.GameTypes
 import cz.kotu.gamearena.routes.contactsGameRoutes
 import io.github.aakira.napier.Napier
@@ -95,7 +105,9 @@ class ContactsServerGamePlugin(
     }
 
     override fun activate(game: ManagedGame, context: ServerGameContext) {
-        val contactsGame = game as? ContactsGame ?: return
+        val contactsGame = requireNotNull(game as? ContactsGame) {
+            "Contacts plugin cannot activate ${game.metadata.type} runtime"
+        }
         observeGameNotifications(contactsGame, context)
         startAiPlayers(contactsGame, context)
     }

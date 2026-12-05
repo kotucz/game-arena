@@ -2,10 +2,10 @@ package cz.kotu.gamearena.routes
 
 import cz.kotu.game.tricks.model.TricksNetworkAction
 import cz.kotu.gamearena.GamesManager
-import cz.kotu.gamearena.ServerTricksGame
-import cz.kotu.gamearena.ServerTricksGameFacade
-import cz.kotu.gamearena.UnknownTricksGamePlayerException
 import cz.kotu.gamearena.UserPrincipal
+import cz.kotu.gamearena.tricks.ServerTricksGame
+import cz.kotu.gamearena.tricks.ServerTricksGameFacade
+import cz.kotu.gamearena.tricks.UnknownTricksGamePlayerException
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall

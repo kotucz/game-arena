@@ -1,4 +1,4 @@
-package cz.kotu.gamearena
+package cz.kotu.gamearena.contacts
 
 import cz.kotu.game.contacts.model.ContactsNetworkAction
 import cz.kotu.game.contacts.model.ContactsPlayerFacade

@@ -5,16 +5,23 @@ game types) out of `GamesManager` and `GameRoutes` using a Strategy / Plugin
 pattern, while keeping per-game facades and routes strongly typed and aligned
 with `plans/local-games-manager.md`.
 
+## Implementation status
+
+The plugin extraction is implemented. Contacts and Tricks have separate server
+packages and plugins; `GamesManager` owns generic registry, player resolution,
+and persistence dispatch, while `GameRoutes` delegates creation and route
+registration through the plugins. Targeted IntelliJ builds and the
+`GamesManagerTest`, `ApplicationTest`, `ServerTricksGameFacadeTest`, and
+`TricksGamePersistenceTest` run configurations passed. Full Gradle verification
+remains deferred until explicitly authorized.
+
 ## Sequencing
 
-1. **First — finish `plans/tricks-online-plan.md` (Phases 2–5).**
-   Complete Tricks persistence/restore, routes, lobby/UI integration, and
-   end-to-end verification before refactoring into plugins. Having both Contacts
-   and Tricks working end-to-end provides two concrete vertical slices across
-   creation, persistence, SSE/action routes, and error mapping.
-2. **Next — execute this plan.**
-   Extract `ServerGamePlugin` strategies and make `GamesManager` and
-   `POST /api/games` game-type agnostic.
+1. **Completed — `plans/tricks-online-plan.md` (Phases 2–5).** Tricks has
+   persistence/restore, routes, lobby/UI integration, and focused end-to-end
+   coverage.
+2. **Completed — this plan.** Both server game types are registered plugins;
+   game creation and route mounting are game-type agnostic.
 3. **Later (deferred / lower priority) — execute `plans/local-games-manager.md`.**
    Move `GameMetadata`, `ManagedGame`, `ManagedGameRegistry`, and
    `GameRepository` into `core` and introduce `LocalGamesManager` for offline /
@@ -22,10 +29,10 @@ with `plans/local-games-manager.md`.
 
 ---
 
-## Problem in current code
+## Original problem
 
-`server/src/main/kotlin/cz/kotu/gamearena/GamesManager.kt` currently mixes
-cross-game registry concerns with concrete game implementations:
+Before the plugin extraction, `server/src/main/kotlin/cz/kotu/gamearena/GamesManager.kt`
+mixed cross-game registry concerns with concrete game implementations:
 
 - **Cross-game registry & infra:** `games` map, `gamesMutex`, `runningGames`
   flow, `idGenerator`, `playerIdGenerator`, `clock`, `register`, `game(id)`,
@@ -72,7 +79,9 @@ interface ServerGamePlugin {
         context: ServerGameContext,
     ): ManagedGame
 
-    fun activate(game: ManagedGame) {}
+    suspend fun persist(game: ManagedGame, context: ServerGameContext) {}
+
+    fun activate(game: ManagedGame, context: ServerGameContext) {}
 
     fun Route.registerGameRoutes(
         gamesManager: GamesManager,
@@ -103,12 +112,12 @@ Notes:
 
 ### 2. `ServerGameContext`
 
-A small context passed by `GamesManager` into `create` / `restore` so plugins
+A small context passed by `GamesManager` into plugin operations so plugins
 never touch `GamesManager` internals directly:
 
 - `newMetadata(type: String, playerUids: List<String>): GameMetadata`
 - `nextPlayerId(): String`
-- `now(): Instant`
+- `clock: () -> Instant`
 - `persist(record: StoredGame)` (or `GameRepository` once extracted)
 - `scope: CoroutineScope` (for background observers/AI tied to server lifecycle)
 
@@ -128,15 +137,15 @@ never touch `GamesManager` internals directly:
 
 ### 4. Extracted per-game plugin packages
 
-- **Contacts (`server/.../contacts/` or `cz.kotu.game.contacts.server`):**
-  - `ContactsServerPlugin`
+- **Contacts (`cz.kotu.gamearena.contacts`):**
+  - `ContactsServerGamePlugin`
   - `ContactsGame`, `ManagedContactsPlayer`, `PersistingContactsGameFacade`,
     `ServerContactsGameFacade`
   - Contacts push notification observer (`PushNotificationService`) and AI
     lifecycle (`ContactsAiStart`)
   - `contactsGameRoutes(...)`
-- **Tricks (`server/.../tricks/` or `cz.kotu.game.tricks.server`):**
-  - `TricksServerPlugin`
+- **Tricks (`cz.kotu.gamearena.tricks`):**
+  - `TricksServerGamePlugin`
   - `ServerTricksGame`, `ServerTricksGameFacade`, Tricks persistence/restore
   - `tricksGameRoutes(...)`
 
@@ -171,38 +180,39 @@ never touch `GamesManager` internals directly:
 
 ## Implementation phases
 
-### Phase 1 — Introduce `ServerGamePlugin` and `ServerGameContext`
+### Phase 1 — Introduce `ServerGamePlugin` and `ServerGameContext` (complete)
 
-- Define `ServerGamePlugin` and `ServerGameContext` in `server`.
-- Update `GamesManager` to accept `Set<ServerGamePlugin>` and expose
+- [x] Define `ServerGamePlugin` and `ServerGameContext` in `server`.
+- [x] Update `GamesManager` to accept `Set<ServerGamePlugin>` and expose
   `createGame(type, players, configJson)` while temporarily keeping any legacy
   test helpers only if needed during migration.
-- Update `ServerBindings` / `TestServerComponent` for `@IntoSet` plugin
+- [x] Update `ServerBindings` / `TestServerComponent` for `@IntoSet` plugin
   bindings.
 
-### Phase 2 — Extract `ContactsServerPlugin`
+### Phase 2 — Extract `ContactsServerGamePlugin` (complete)
 
-- Move `ContactsGame`, `ManagedContactsPlayer`, creation, persistence/restore,
+- [x] Move `ContactsGame`, `ManagedContactsPlayer`, creation, persistence/restore,
   push-notification observation, and AI runner lifecycle out of `GamesManager`
-  into `ContactsServerPlugin`.
-- Move Contacts routes out of `GameRoutes.kt` into `ContactsServerPlugin` /
+  into `ContactsServerGamePlugin`.
+- [x] Move Contacts routes out of `GameRoutes.kt` into `ContactsServerGamePlugin` /
   `ContactsRoutes.kt`.
-- Remove `PushNotificationService` and `ContactsAiStart` dependencies from
+- [x] Remove `PushNotificationService` and `ContactsAiStart` dependencies from
   `GamesManager`.
-- Migrate `GamesManagerTest` Contacts tests to test `ContactsServerPlugin` +
+- [x] Migrate `GamesManagerTest` Contacts tests to test `ContactsServerGamePlugin` +
   `GamesManager` cleanly.
 
-### Phase 3 — Extract `TricksServerPlugin`
+### Phase 3 — Extract `TricksServerGamePlugin` (complete)
 
-- Move Tricks creation, config decoding, persistence/restore, and Tricks routes
-  out of `GamesManager` / `GameRoutes` into `TricksServerPlugin`.
-- Remove all Tricks imports and constants from `GamesManager`.
+- [x] Move Tricks creation, config decoding, persistence/restore, and Tricks routes
+  out of `GamesManager` / `GameRoutes` into `TricksServerGamePlugin`.
+- [x] Remove all Tricks imports and constants from `GamesManager`.
 
 ### Phase 4 — Clean up `GameRoutes` and verify
 
-- Make `POST /api/games` in `GameRoutes.kt` dispatch via
+- [x] Make `POST /api/games` in `GameRoutes.kt` dispatch via
   `gamesManager.createGame(...)` with consistent HTTP status mapping
   (`UnsupportedGameTypeException` / `InvalidGameConfigException` /
   `UnknownPlayerException` -> `400 Bad Request`).
-- Verify `server:test`, `core:jvmTest`, and `app:shared:compileKotlinJvm` (with
-  user authorization before running Gradle).
+- [x] Run targeted IntelliJ builds and focused server tests without Gradle.
+- [ ] Run `server:test`, `core:jvmTest`, and
+  `app:shared:compileKotlinJvm` after explicit user authorization.

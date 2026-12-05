@@ -2,10 +2,10 @@ package cz.kotu.gamearena.routes
 
 import cz.kotu.game.contacts.ai.AiCommandRequest
 import cz.kotu.game.contacts.model.ContactsNetworkAction
-import cz.kotu.gamearena.ContactsGame
 import cz.kotu.gamearena.RunningGamesResponseMapper
-import cz.kotu.gamearena.UnknownGamePlayerException
 import cz.kotu.gamearena.UserPrincipal
+import cz.kotu.gamearena.contacts.ContactsGame
+import cz.kotu.gamearena.contacts.UnknownGamePlayerException
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.principal

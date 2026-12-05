@@ -1,4 +1,4 @@
-package cz.kotu.gamearena
+package cz.kotu.gamearena.contacts
 
 import cz.kotu.game.contacts.ai.AiPlayerRunner
 import cz.kotu.game.contacts.model.ContactsBoardState
@@ -6,6 +6,9 @@ import cz.kotu.game.contacts.model.ContactsGameFacade
 import cz.kotu.game.contacts.model.ContactsGameState
 import cz.kotu.game.contacts.model.ContactsPlayerFacade
 import cz.kotu.game.contacts.model.ContactsPlayerGameAdapter
+import cz.kotu.gamearena.GameMetadata
+import cz.kotu.gamearena.GamesManager
+import cz.kotu.gamearena.ManagedGame
 import cz.kotu.gamearena.model.RunningGameStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -63,5 +66,7 @@ data class ManagedContactsPlayer(
     val firebaseUid: String,
     val isAi: Boolean = false,
 )
+
+class UnknownGamePlayerException(uid: String) : Exception("User is not a player in this game: $uid")
 
 fun GamesManager.contactsGame(id: String): ContactsGame? = game(id) as? ContactsGame

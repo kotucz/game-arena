@@ -2,6 +2,8 @@ package cz.kotu.gamearena
 
 import cz.kotu.game.contacts.model.ContactsGameDetails
 import cz.kotu.game.contacts.model.ContactsGamePlayer
+import cz.kotu.gamearena.contacts.ContactsGame
+import cz.kotu.gamearena.contacts.ManagedContactsPlayer
 import cz.kotu.gamearena.model.RunningGame
 import cz.kotu.gamearena.model.RunningGamePlayer
 import cz.kotu.gamearena.model.RunningGameStatus

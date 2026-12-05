@@ -1,14 +1,15 @@
 package cz.kotu.gamearena
 
 import cz.kotu.game.tricks.model.Card
+import cz.kotu.game.tricks.model.Rank
+import cz.kotu.game.tricks.model.Suit
 import cz.kotu.game.tricks.model.TricksGoal
 import cz.kotu.game.tricks.model.TricksNetworkAction
 import cz.kotu.game.tricks.model.TricksPlayer
 import cz.kotu.game.tricks.model.TricksPlayerFacade
 import cz.kotu.game.tricks.model.TricksPlayerId
 import cz.kotu.game.tricks.model.TricksPlayerViewState
-import cz.kotu.game.tricks.model.Suit
-import cz.kotu.game.tricks.model.Rank
+import cz.kotu.gamearena.tricks.ServerTricksGameFacade
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest

@@ -1,6 +1,8 @@
 package cz.kotu.gamearena
 
 import cz.kotu.game.contacts.ai.ContactsAiStart
+import cz.kotu.gamearena.contacts.ContactsServerGamePlugin
+import cz.kotu.gamearena.tricks.TricksServerGamePlugin
 import me.tatarka.inject.annotations.IntoSet
 import me.tatarka.inject.annotations.Provides
 import me.tatarka.inject.annotations.Scope

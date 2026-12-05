@@ -1,4 +1,4 @@
-package cz.kotu.gamearena
+package cz.kotu.gamearena.tricks
 
 import cz.kotu.game.tricks.model.TricksNetworkAction
 import cz.kotu.game.tricks.model.TricksPlayerFacade

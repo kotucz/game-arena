@@ -9,8 +9,16 @@ import cz.kotu.game.tricks.model.TricksGameRules
 import cz.kotu.game.tricks.model.TricksNetworkAction
 import cz.kotu.game.tricks.model.TricksPlayer
 import cz.kotu.game.tricks.model.TricksPlayerId
+import cz.kotu.gamearena.contacts.ContactsGame
+import cz.kotu.gamearena.contacts.ContactsServerGamePlugin
+import cz.kotu.gamearena.contacts.ManagedContactsPlayer
+import cz.kotu.gamearena.contacts.contactsGame
 import cz.kotu.gamearena.model.GamePlayer
 import cz.kotu.gamearena.model.RunningGameStatus
+import cz.kotu.gamearena.tricks.PersistedTricksPlayer
+import cz.kotu.gamearena.tricks.ServerTricksGame
+import cz.kotu.gamearena.tricks.TricksServerGamePlugin
+import cz.kotu.gamearena.tricks.tricksGame
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +27,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -28,7 +37,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Instant
-import java.util.UUID
 
 class GamesManagerTest {
 

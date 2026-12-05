@@ -1,8 +1,10 @@
-package cz.kotu.gamearena
+package cz.kotu.gamearena.tricks
 
 import cz.kotu.game.tricks.model.TricksGameFacadeImpl
 import cz.kotu.game.tricks.model.TricksGameState
 import cz.kotu.game.tricks.model.TricksPlayer
+import cz.kotu.gamearena.GameMetadata
+import cz.kotu.gamearena.StoredGame
 import cz.kotu.gamearena.model.GameTypes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json

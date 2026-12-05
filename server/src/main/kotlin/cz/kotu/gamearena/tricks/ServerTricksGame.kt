@@ -1,9 +1,11 @@
-package cz.kotu.gamearena
+package cz.kotu.gamearena.tricks
 
 import cz.kotu.game.tricks.model.TricksGameFacade
 import cz.kotu.game.tricks.model.TricksPlayer
 import cz.kotu.game.tricks.model.TricksPlayerGameAdapter
 import cz.kotu.game.tricks.model.TricksPlayerId
+import cz.kotu.gamearena.GameMetadata
+import cz.kotu.gamearena.ManagedGame
 import cz.kotu.gamearena.model.RunningGameStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
