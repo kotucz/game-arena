@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import cz.kotu.game.contacts.model.ContactsBoardState
 import cz.kotu.gamearena.model.AvailablePlayer
 import cz.kotu.gamearena.model.GamePlayer
+import cz.kotu.gamearena.model.GameTypes
 import cz.kotu.gamearena.model.LoggedUser
 import cz.kotu.gamearena.model.RunningGame
 import kotlinx.coroutines.delay
@@ -134,7 +135,7 @@ class GamesViewModel(
             _creatingGame.value = true
             _error.value = null
             val players = _selectedPlayers.value.map { GamePlayer(it.uid) }
-            gamesClient.createGame(type = "contacts", players = players, config = _configText.value).fold(
+            gamesClient.createGame(type = GameTypes.CONTACTS, players = players, config = _configText.value).fold(
                 onSuccess = { game ->
                     _creatingGame.value = false
                     onSuccess(game)

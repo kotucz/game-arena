@@ -3,6 +3,7 @@ package cz.kotu.gamearena
 import cz.kotu.game.tricks.model.TricksGameFacadeImpl
 import cz.kotu.game.tricks.model.TricksGameState
 import cz.kotu.game.tricks.model.TricksPlayer
+import cz.kotu.gamearena.model.GameTypes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
@@ -15,7 +16,7 @@ internal class TricksGamePersistence(
     fun toStoredGame(game: ServerTricksGame): StoredGame =
         StoredGame(
             id = game.metadata.id,
-            type = TRICKS_GAME_TYPE,
+            type = GameTypes.TRICKS,
             playersJson = json.encodeToString(game.persistedPlayerBindings()),
             createdAtMillis = game.metadata.createdAt.toEpochMilliseconds(),
             stateJson = json.encodeToString(game.gameFacade.gameState.value),
@@ -23,7 +24,7 @@ internal class TricksGamePersistence(
         )
 
     fun restore(record: StoredGame): ServerTricksGame {
-        require(record.type == TRICKS_GAME_TYPE) {
+        require(record.type == GameTypes.TRICKS) {
             "Cannot restore non-Tricks game type: ${record.type}"
         }
         val playerBindings = json.decodeFromString<List<PersistedTricksPlayer>>(record.playersJson)
@@ -52,5 +53,3 @@ internal data class PersistedTricksPlayer(
     val firebaseUid: String,
     val player: TricksPlayer,
 )
-
-private const val TRICKS_GAME_TYPE = "tricks"

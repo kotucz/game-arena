@@ -14,6 +14,7 @@ import cz.kotu.game.tricks.model.TricksGameFacadeImpl
 import cz.kotu.game.tricks.model.TricksPlayer
 import cz.kotu.game.tricks.model.TricksPlayerId
 import cz.kotu.gamearena.model.GamePlayer
+import cz.kotu.gamearena.model.GameTypes
 import cz.kotu.gamearena.model.RunningGameStatus
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CancellationException
@@ -100,7 +101,7 @@ class GamesManager(
         val playerIds = playerBindings.map(ManagedContactsPlayer::playerId)
         require(playerIds.distinct().size == playerIds.size) { "Contacts player IDs must be unique" }
         val playerUids = playerBindings.map(ManagedContactsPlayer::firebaseUid)
-        val metadata = newMetadata("contacts", playerUids)
+        val metadata = newMetadata(GameTypes.CONTACTS, playerUids)
         val impl = ContactsGameFacadeImpl(
             playerIds,
             config,
@@ -162,7 +163,7 @@ class GamesManager(
         }
         require(players.all { it.id.value.isNotBlank() }) { "Tricks player IDs must not be blank" }
 
-        val metadata = newMetadata("tricks", playerBindings.keys.toList())
+        val metadata = newMetadata(GameTypes.TRICKS, playerBindings.keys.toList())
         val game = ServerTricksGame(
             metadata = metadata,
             gameFacade = TricksGameFacadeImpl(players.map(TricksPlayer::id), config),
@@ -242,11 +243,11 @@ class GamesManager(
             records.forEach { record ->
                 try {
                     when (record.type) {
-                        "tricks" -> {
+                        GameTypes.TRICKS -> {
                             val game = tricksPersistence.restore(record)
                             games[game.id] = game
                         }
-                        "contacts" -> {
+                        GameTypes.CONTACTS -> {
                             val playerBindings = decodePlayerBindings(record.playersJson)
                             val metadata = GameMetadata(
                                 id = record.id,

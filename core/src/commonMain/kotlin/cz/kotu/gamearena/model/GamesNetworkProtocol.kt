@@ -1,9 +1,15 @@
 package cz.kotu.gamearena.model
 
-import cz.kotu.game.contacts.model.ContactsGameOverReason
 import cz.kotu.game.contacts.model.ContactsBoardState
+import cz.kotu.game.contacts.model.ContactsGameOverReason
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
+
+// not enum - for forward compatibility
+object GameTypes {
+    const val CONTACTS = "contacts"
+    const val TRICKS = "tricks"
+}
 
 /** JSON DTOs shared by clients and the game server. */
 @Serializable

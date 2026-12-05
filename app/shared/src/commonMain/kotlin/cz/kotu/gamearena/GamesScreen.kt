@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import cz.kotu.game.contacts.formatLocalUi
 import cz.kotu.game.contacts.model.ContactsGameOverReason
+import cz.kotu.gamearena.model.GameTypes
 import cz.kotu.gamearena.model.RunningGame
 import cz.kotu.gamearena.model.RunningGamePlayer
 import cz.kotu.gamearena.model.RunningGameStatus
@@ -320,7 +321,7 @@ private fun RunningGameCard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     when (game.type) {
-                        "contacts" -> stringResource(Res.string.contacts_game_name)
+                        GameTypes.CONTACTS -> stringResource(Res.string.contacts_game_name)
                         else -> game.type.replaceFirstChar { it.uppercase() }
                     },
                 )

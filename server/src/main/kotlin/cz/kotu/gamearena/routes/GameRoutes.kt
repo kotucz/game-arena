@@ -6,11 +6,13 @@ import cz.kotu.game.contacts.model.ContactsNetworkAction
 import cz.kotu.gamearena.ContactsGame
 import cz.kotu.gamearena.GamesManager
 import cz.kotu.gamearena.RunningGamesResponseMapper
-import cz.kotu.gamearena.UnknownPlayerException
 import cz.kotu.gamearena.UnknownGamePlayerException
+import cz.kotu.gamearena.UnknownPlayerException
 import cz.kotu.gamearena.UserPrincipal
 import cz.kotu.gamearena.model.CreateGameRequest
+import cz.kotu.gamearena.model.GameTypes
 import cz.kotu.gamearena.model.RunningGame
+import io.github.aakira.napier.Napier
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createRouteScopedPlugin
@@ -26,8 +28,9 @@ import io.ktor.server.sse.heartbeat
 import io.ktor.server.sse.sse
 import io.ktor.sse.ServerSentEvent
 import io.ktor.util.AttributeKey
-import kotlinx.serialization.SerializationException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.seconds
