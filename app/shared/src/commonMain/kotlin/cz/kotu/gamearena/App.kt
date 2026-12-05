@@ -31,24 +31,14 @@ import androidx.navigation.navArgument
 import androidx.savedstate.read
 import com.mmk.kmpnotifier.KMPNotifier
 import com.mmk.kmpnotifier.push.firebase.firebasePushNotifier
-import cz.kotu.game.contacts.ContactsGameViewModel
-import cz.kotu.game.contacts.ContactsPlayerScreen
-import cz.kotu.game.contacts.ContactsPlayerViewModel
 import cz.kotu.game.gotfive.GameViewModel
 import cz.kotu.game.gotfive.Table
 import cz.kotu.game.tricks.TricksMultiPlayerScreen
-import cz.kotu.game.tricks.TricksPlayerScreen
-import cz.kotu.game.tricks.TricksPlayerViewModel
-import cz.kotu.game.tricks.model.NetworkTricksGameFacade
-import cz.kotu.game.tricks.model.TricksPlayer
-import cz.kotu.game.tricks.model.TricksPlayerId
 import cz.kotu.gamearena.model.GameTypes
 import cz.kotu.gamearena.model.RunningGame
 import gamearena.app.shared.generated.resources.Res
 import gamearena.app.shared.generated.resources.arena_back_to_games
 import gamearena.app.shared.generated.resources.arena_enable_notifications
-import gamearena.app.shared.generated.resources.arena_game_not_found
-import gamearena.app.shared.generated.resources.arena_not_logged_in
 import gamearena.app.shared.generated.resources.arena_try_again
 import org.jetbrains.compose.resources.stringResource
 
@@ -236,8 +226,8 @@ private fun OnlineGameScreen(
         }
 
         else -> when (loadedGame.type) {
-            GameTypes.CONTACTS -> ContactsGameScreen(appComponent, gameId, onBack)
-            GameTypes.TRICKS -> TricksOnlineGameScreen(appComponent, loadedGame, onBack)
+            GameTypes.CONTACTS -> OnlineContactsGameScreen(appComponent, gameId, onBack)
+            GameTypes.TRICKS -> OnlineTricksGameScreen(appComponent, loadedGame, onBack)
             else -> Column {
                 TextButton(onClick = onBack) { Text(stringResource(Res.string.arena_back_to_games)) }
                 Text("Unsupported game type: ${loadedGame.type}", modifier = Modifier.padding(16.dp))
@@ -246,91 +236,7 @@ private fun OnlineGameScreen(
     }
 }
 
-@Composable
-private fun TricksOnlineGameScreen(
-    appComponent: AppComponent,
-    game: RunningGame,
-    onBack: () -> Unit,
-) {
-    val currentUser by appComponent.authManager.currentUser.collectAsState()
-    val gamePlayer = game.players.firstOrNull { it.uid == currentUser?.uid }
-    val tricksPlayer = gamePlayer?.let { player ->
-        player.playerId?.let { playerId -> TricksPlayer(TricksPlayerId(playerId), player.username) }
-    }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        TextButton(onClick = onBack) { Text(stringResource(Res.string.arena_back_to_games)) }
-        when {
-            currentUser == null -> CircularProgressIndicator(modifier = Modifier.padding(16.dp))
-            tricksPlayer == null -> Text(
-                text = "Your player identity was not found in game metadata.",
-                modifier = Modifier.padding(16.dp),
-                color = MaterialTheme.colorScheme.error,
-            )
-
-            else -> {
-                val facade = remember(game.id, tricksPlayer) {
-                    NetworkTricksGameFacade(
-                        player = tricksPlayer,
-                        httpClient = appComponent.httpClient,
-                        gameId = game.id,
-                        awaitLogin = appComponent.authManager::awaitLogin,
-                    )
-                }
-                val playerViewModel: TricksPlayerViewModel = viewModel(key = game.id) {
-                    TricksPlayerViewModel(facade)
-                }
-                TricksPlayerScreen(viewModel = playerViewModel, modifier = Modifier.weight(1f))
-            }
-        }
-    }
-}
-
 private const val THEME_MODE_KEY = "theme_mode"
-
-@Composable
-private fun ContactsGameScreen(
-    appComponent: AppComponent,
-    gameId: String,
-    onBack: () -> Unit,
-) {
-    val gameViewModel: ContactsGameViewModel = viewModel {
-        appComponent.contactsGameViewModelFactory(gameId)
-    }
-
-    Column {
-        TextButton(onClick = onBack) { Text(stringResource(Res.string.arena_back_to_games)) }
-
-        val gameNotFound = gameViewModel.gameNotFound.collectAsState().value
-        val username = gameViewModel.username.collectAsState().value
-
-        if (gameNotFound) {
-            Text(
-                text = stringResource(Res.string.arena_game_not_found, gameId),
-                modifier = Modifier.padding(16.dp),
-                color = MaterialTheme.colorScheme.error,
-            )
-        } else if (username == null) {
-            Text(stringResource(Res.string.arena_not_logged_in))
-        } else {
-            val playerViewModel: ContactsPlayerViewModel = viewModel {
-                ContactsPlayerViewModel(
-                    gameFacade = gameViewModel.gameFacade,
-                    aiPlayerAdapter = AiPlayerAdapter(
-                        aiClient = appComponent.aiClient,
-                        gameId = gameId,
-                        aiPlayerId = AiPlayerAdapter.GEMINI_AI_PLAYER_USERNAME,
-                    ),
-                )
-            }
-            ContactsPlayerScreen(
-                viewModel = playerViewModel,
-                gameDetailsState = gameViewModel.gameDetails.collectAsState().value,
-                onRetryLoadGameDetails = gameViewModel::loadGameDetails,
-            )
-        }
-    }
-}
 
 @Composable
 private fun GotFiveScreen(
