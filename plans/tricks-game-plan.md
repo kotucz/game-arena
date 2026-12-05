@@ -8,7 +8,7 @@
 3. **UI-First & Local Multiplayer Testbed**:
    - Rather than jumping straight to networking and DB persistence, build an in-process local multiplayer testbed (inspired by `MultiPlayerScreen.kt`) so players can be tested side-by-side locally.
    - Postpone server endpoints, SSE, and Room DB persistence until core rules and UI interaction are proven.
-4. **Explore Generic Arena Boundaries**: Compare how game state, sanitization, facades, and UI are wired vs. Contacts to discover reusable abstractions.
+4. **Explore Generic Arena Boundaries**: Compare how game state, sanitization, facades, and UI are wired vs. Contacts to discover reusable abstractions, while keeping authentication-provider identity outside game rules and state.
 5. **Iterative & Testable Delivery**: Deliver in small, reviewable commits with automated tests at every step.
 
 ---
@@ -76,11 +76,11 @@ flowchart TD
 - [ ] Polish UI, card styling, and animations.
 
 ### Phase 4: Remote Networking, Persistence & Lobby Integration (`server` + `core` + `app/shared`)
-- [ ] Extend `RunningGameStatus` and `CreateGameRequest` for Tricks.
-- [ ] Add `TricksGame : ManagedGame` in server and persistence in Room DB.
-- [ ] Implement server routes `/api/games/{gameId}/tricks/...` (events SSE, actions POST).
-- [ ] Implement `NetworkTricksGameFacade` for client-server play.
-- [ ] Integrate into `GamesScreen` lobby and `App.kt` navigation.
+- [ ] Follow `plans/tricks-online-plan.md` for the detailed networking design and implementation phases.
+- [ ] Keep Firebase UID or other provider-specific identity at the server authentication boundary; use game-local player IDs in game state, rules, and facades.
+- [ ] Use game-ID-scoped routes (`/api/games/{gameId}/events` and `/api/games/{gameId}/actions`) with typed game-specific payloads.
+- [ ] Keep GotFive client-only; its networking is out of scope.
+- [ ] Integrate Tricks into `GamesScreen` lobby and `App.kt` navigation.
 
 ---
 
