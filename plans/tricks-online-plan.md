@@ -7,7 +7,7 @@ plugin framework.
 
 ## Current state
 
-- **Done (Phase 1, initial Phase 2, persistence groundwork):**
+- **Done (Phase 1, Phase 2, initial Phase 3):**
   - `TricksNetworkAction` (`core/.../TricksNetworkProtocol.kt`) and
     `NetworkTricksGameFacade` (`core/.../NetworkTricksGameFacade.kt`) with
     common SSE retry/error handling (`GameSseErrorHandler`).
@@ -15,13 +15,13 @@ plugin framework.
     `GamesManager.createTricksGame(...)` and `GamesManager.tricksGame(id)` with
     Firebase UID-to-`TricksPlayerId` server bindings.
   - Tricks state and roster persistence through `StoredGame`, including manager
-    startup restoration. Action routes still need to persist each accepted
-    state change.
+    startup restoration and persistence after accepted actions.
+  - Authenticated game-ID-scoped details, SSE, and action routes, plus
+    `"tricks"` creation through `POST /api/games`. Details and events expose
+    only the requesting player's view state.
 - **Remaining:**
-  - HTTP/SSE routes (`GET /api/games/{gameId}`, `/events`, `/actions`) and
-    accepting `"tricks"` in `POST /api/games`.
-  - Lobby creation/routing and online Tricks UI in `app/shared`, plus end-to-end
-    verification.
+  - Lobby creation/routing and online Tricks UI in `app/shared`.
+  - Multi-client transport and restart verification.
 - **Follow-up refactoring:** Extracting per-game server strategies/plugins out
   of `GamesManager` and `GameRoutes` is planned in
   `plans/server-game-plugins-plan.md` **after** online Tricks is complete. Until

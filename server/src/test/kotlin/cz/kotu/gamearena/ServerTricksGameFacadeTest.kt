@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class ServerTricksGameFacadeTest {
     private val player = TricksPlayer(TricksPlayerId("player-1"), "Alice")
@@ -48,11 +48,10 @@ class ServerTricksGameFacadeTest {
         }
         val facade = ServerTricksGameFacade(delegate)
 
-        val error = assertFailsWith<IllegalStateException> {
-            facade.handleAction(TricksNetworkAction.PlayCard(Card(Suit.Blue, Rank(1))))
-        }
+        val result = facade.handleAction(TricksNetworkAction.PlayCard(Card(Suit.Blue, Rank(1))))
 
-        assertEquals("Not your turn", error.message)
+        assertTrue(result.isFailure)
+        assertEquals("Not your turn", result.exceptionOrNull()?.message)
     }
 
     private class RecordingTricksPlayerFacade(

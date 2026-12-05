@@ -2,11 +2,16 @@ package cz.kotu.gamearena
 
 import cz.kotu.game.contacts.model.ContactsGameDetails
 import cz.kotu.game.contacts.model.ContactsGameState
+import cz.kotu.game.tricks.model.TricksGamePhase
+import cz.kotu.game.tricks.model.TricksNetworkAction
+import cz.kotu.game.tricks.model.TricksPlayerViewState
 import cz.kotu.gamearena.model.RunningGame
 import cz.kotu.gamearena.model.RunningGameStatus
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.plugins.sse.SSE
+import io.ktor.client.plugins.sse.sse
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -22,6 +27,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.coroutines.flow.first
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -56,6 +62,7 @@ class ApplicationTest {
         ensureTestUser(component.database, username, firebaseUid)
         val token = "test-token-$firebaseUid"
         return createClient {
+            install(SSE)
             defaultRequest {
                 header(HttpHeaders.Authorization, "Bearer $token")
             }
@@ -300,6 +307,73 @@ class ApplicationTest {
     }
 
     @Test
+    fun createsTricksGameAndServesOnlyMemberViewAndTypedActions() = testApplication {
+        val component = TestServerComponent::class.create()
+        application { module(component) }
+        ensureTestUser(component.database, "alice")
+        ensureTestUser(component.database, "bob")
+        ensureTestUser(component.database, "outsider")
+        val aliceClient = createAuthenticatedClient(component, "alice")
+        val bobClient = createAuthenticatedClient(component, "bob")
+        val outsiderClient = createAuthenticatedClient(component, "outsider")
+
+        val createResponse = aliceClient.post("/api/games") {
+            contentType(ContentType.Application.Json)
+            setBody(
+                """{"type":"tricks","players":[{"uid":"uid-alice"},{"uid":"uid-bob"}],"config":"{}"}""",
+            )
+        }
+
+        assertEquals(HttpStatusCode.Created, createResponse.status)
+        val createdGame = Json.decodeFromString<RunningGame>(createResponse.bodyAsText())
+        assertEquals("tricks", createdGame.type)
+        val storedGame = component.database.gameDao().findById(createdGame.id)
+        assertEquals("tricks", storedGame?.type)
+
+        val aliceDetailsResponse = aliceClient.get("/api/games/${createdGame.id}")
+        val bobDetailsResponse = bobClient.get("/api/games/${createdGame.id}")
+        assertEquals(HttpStatusCode.OK, aliceDetailsResponse.status)
+        assertEquals(HttpStatusCode.OK, bobDetailsResponse.status)
+        val aliceView = Json.decodeFromString<TricksPlayerViewState>(aliceDetailsResponse.bodyAsText())
+        val bobView = Json.decodeFromString<TricksPlayerViewState>(bobDetailsResponse.bodyAsText())
+        assertEquals("alice", aliceView.myPlayer.displayName)
+        assertEquals("bob", bobView.myPlayer.displayName)
+        assertTrue(aliceView.opponents.all { it.player.displayName != aliceView.myPlayer.displayName })
+
+        aliceClient.sse("/api/games/${createdGame.id}/events") {
+            val event = incoming.first()
+            val streamedView = Json.decodeFromString<TricksPlayerViewState>(requireNotNull(event.data))
+            assertEquals(aliceView.myPlayer, streamedView.myPlayer)
+            assertEquals(aliceView.myHand, streamedView.myHand)
+        }
+
+        val forbiddenResponse = outsiderClient.get("/api/games/${createdGame.id}")
+        assertEquals(HttpStatusCode.Forbidden, forbiddenResponse.status)
+
+        val activePlayerView = listOf(aliceView, bobView).first { view ->
+            (view.phase as TricksGamePhase.GoalSelection).activePlayer == view.myPlayer.id
+        }
+        val actionClient = if (activePlayerView.myPlayer.id == aliceView.myPlayer.id) aliceClient else bobClient
+        val action = TricksNetworkAction.ChooseGoal(activePlayerView.availableGoals.first())
+        val forbiddenActionResponse = outsiderClient.post("/api/games/${createdGame.id}/actions") {
+            contentType(ContentType.Application.Json)
+            setBody("{}")
+        }
+        assertEquals(HttpStatusCode.Forbidden, forbiddenActionResponse.status)
+
+        val actionResponse = actionClient.post("/api/games/${createdGame.id}/actions") {
+            contentType(ContentType.Application.Json)
+            setBody(Json.encodeToString(TricksNetworkAction.serializer(), action))
+        }
+
+        assertEquals(HttpStatusCode.Accepted, actionResponse.status)
+        val persistedStateAfterAction = requireNotNull(
+            component.database.gameDao().findById(createdGame.id),
+        ).stateJson
+        assertTrue(persistedStateAfterAction != storedGame?.stateJson)
+    }
+
+    @Test
     fun gameSpecificActionRouteReturnsNotFoundForUnknownGame() = testApplication {
         val component = TestServerComponent::class.create()
         application { module(component) }
@@ -313,6 +387,24 @@ class ApplicationTest {
 
         assertEquals(HttpStatusCode.NotFound, response.status)
         assertEquals("Game not found", response.bodyAsText())
+    }
+
+    @Test
+    fun tricksGameRoutesReturnNotFoundForUnknownGame() = testApplication {
+        val component = TestServerComponent::class.create()
+        application { module(component) }
+
+        val authClient = createAuthenticatedClient(component, "test-user")
+        val detailsResponse = authClient.get("/api/games/missing")
+        val eventsResponse = authClient.get("/api/games/missing/events")
+        val actionsResponse = authClient.post("/api/games/missing/actions") {
+            contentType(ContentType.Application.Json)
+            setBody("{}")
+        }
+
+        assertEquals(HttpStatusCode.NotFound, detailsResponse.status)
+        assertEquals(HttpStatusCode.NotFound, eventsResponse.status)
+        assertEquals(HttpStatusCode.NotFound, actionsResponse.status)
     }
 
     @Test

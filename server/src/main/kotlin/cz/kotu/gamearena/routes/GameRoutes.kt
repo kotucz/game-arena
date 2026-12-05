@@ -19,6 +19,7 @@ import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.principal
 import io.ktor.server.request.receive
+import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -47,6 +48,17 @@ fun Route.gameRoutes(
     val contactsGamePlugin = createRouteScopedPlugin("ContactsGamePlugin") {
         onCall { call ->
             val gameId = call.parameters["gameId"].orEmpty()
+            // Ktor merges the Contacts and game-ID routes under this shared path node.
+            val pathWithinGame = call.request.path().removePrefix("/api/games/$gameId")
+            if (
+                pathWithinGame != "/contacts" &&
+                !pathWithinGame.startsWith("/contacts/") &&
+                pathWithinGame != "/logs" &&
+                !pathWithinGame.startsWith("/logs/") &&
+                !pathWithinGame.startsWith("/ai/")
+            ) {
+                return@onCall
+            }
             val game = gamesManager.contactsGame(gameId)
             if (game == null) {
                 call.respond(HttpStatusCode.NotFound, "Game not found")

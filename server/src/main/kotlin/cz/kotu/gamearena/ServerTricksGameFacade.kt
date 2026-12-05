@@ -6,10 +6,11 @@ import cz.kotu.game.tricks.model.TricksPlayerFacade
 class ServerTricksGameFacade(
     private val delegate: TricksPlayerFacade,
 ) {
-    suspend fun handleAction(action: TricksNetworkAction) {
+    val viewState = delegate.viewState
+
+    suspend fun handleAction(action: TricksNetworkAction): Result<Unit> =
         when (action) {
-            is TricksNetworkAction.ChooseGoal -> delegate.chooseGoal(action.goal).getOrThrow()
-            is TricksNetworkAction.PlayCard -> delegate.playCard(action.card).getOrThrow()
+            is TricksNetworkAction.ChooseGoal -> delegate.chooseGoal(action.goal)
+            is TricksNetworkAction.PlayCard -> delegate.playCard(action.card)
         }
-    }
 }
