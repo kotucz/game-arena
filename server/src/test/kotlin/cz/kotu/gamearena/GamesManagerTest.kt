@@ -28,8 +28,123 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import java.util.UUID
 
 class GamesManagerTest {
+
+    private fun contactsManager(
+        idGenerator: () -> String = { UUID.randomUUID().toString() },
+        playerIdGenerator: () -> String = { UUID.randomUUID().toString() },
+        clock: () -> Instant = { Instant.parse("2026-08-14T18:30:00Z") },
+        gameDao: GameDao? = null,
+    ): GamesManager {
+        val userDao = mockk<UserDao> {
+            coEvery { findByFirebaseUid("uid-alice") } returns User(
+                firebaseUid = "uid-alice",
+                username = "Alice",
+                usernameLower = "alice",
+            )
+            coEvery { findByFirebaseUid("uid-bob") } returns User(
+                firebaseUid = "uid-bob",
+                username = "Bob",
+                usernameLower = "bob",
+            )
+        }
+        return GamesManager(
+            idGenerator = idGenerator,
+            playerIdGenerator = playerIdGenerator,
+            clock = clock,
+            gameDao = gameDao,
+            userDao = userDao,
+            plugins = setOf(ContactsServerGamePlugin(NoopPushNotificationService(), NoopContactsAiStart)),
+        )
+    }
+
+    private fun tricksManager(
+        idGenerator: () -> String = { UUID.randomUUID().toString() },
+        playerIdGenerator: () -> String = { UUID.randomUUID().toString() },
+        clock: () -> Instant = { Instant.parse("2026-08-14T18:30:00Z") },
+        gameDao: GameDao? = null,
+    ): GamesManager {
+        val userDao = mockk<UserDao> {
+            coEvery { findByFirebaseUid("uid-alice") } returns User(
+                firebaseUid = "uid-alice",
+                username = "Alice",
+                usernameLower = "alice",
+            )
+            coEvery { findByFirebaseUid("uid-bob") } returns User(
+                firebaseUid = "uid-bob",
+                username = "Bob",
+                usernameLower = "bob",
+            )
+        }
+        return GamesManager(
+            idGenerator = idGenerator,
+            playerIdGenerator = playerIdGenerator,
+            clock = clock,
+            gameDao = gameDao,
+            userDao = userDao,
+            plugins = setOf(TricksServerGamePlugin()),
+        )
+    }
+
+    private suspend fun createContactsGame(
+        manager: GamesManager,
+        config: ContactsBoardState.ContactsGameConfig = ContactsBoardState.ContactsGameConfig(),
+    ): ContactsGame = manager.createGame(
+        type = "contacts",
+        players = listOf(GamePlayer("uid-alice"), GamePlayer("uid-bob")),
+        configJson = Json.encodeToString(config),
+    ) as ContactsGame
+
+    @Test
+    fun createsGameThroughMatchingServerPlugin() = runBlocking {
+        val userDao = mockk<UserDao> {
+            coEvery { findByFirebaseUid("uid-alice") } returns User(
+                firebaseUid = "uid-alice",
+                username = "Alice",
+                usernameLower = "alice",
+            )
+        }
+        var activated = false
+        val plugin = object : ServerGamePlugin {
+            override val type = "test"
+
+            override suspend fun create(
+                players: List<User>,
+                configJson: String,
+                context: ServerGameContext,
+            ): ManagedGame {
+                assertEquals("{}", configJson)
+                return object : ManagedGame {
+                    override val metadata = context.newMetadata(type, players.map(User::firebaseUid))
+                    override val status: Flow<RunningGameStatus> = flowOf(RunningGameStatus.Unknown)
+                }
+            }
+
+            override suspend fun restore(
+                record: StoredGame,
+                context: ServerGameContext,
+            ): ManagedGame = error("Restore is not used by this test")
+
+            override fun activate(game: ManagedGame, context: ServerGameContext) {
+                activated = true
+            }
+        }
+        val manager = GamesManager(
+            idGenerator = { "plugin-game" },
+            userDao = userDao,
+            plugins = setOf(plugin),
+        )
+
+        val game = manager.createGame("test", listOf(GamePlayer("uid-alice")), "{}")
+
+        assertEquals("plugin-game", game.metadata.id)
+        assertEquals("test", game.metadata.type)
+        assertEquals(listOf("uid-alice"), game.metadata.playerUids)
+        assertSame(game, manager.game("plugin-game"))
+        assertTrue(activated)
+    }
 
     private val players = listOf(
         ManagedContactsPlayer(ContactsBoardState.PlayerId("alice"), "uid-alice"),
@@ -40,16 +155,16 @@ class GamesManagerTest {
     @Test
     fun createsAndFindsContactsGameByStringId() = runBlocking {
         val createdAt = Instant.parse("2026-08-14T18:30:00Z")
-        val manager = GamesManager(
+        val playerIds = ArrayDeque(listOf("alice", "bob"))
+        val manager = contactsManager(
             idGenerator = { "game-1" },
             clock = { createdAt },
-            userDao = mockk(),
-            contactsAi = NoopContactsAiStart,
+            playerIdGenerator = { playerIds.removeFirst() },
         )
 
-        val game = manager.createContactsGameInternal(
-            playerBindings = players,
-            config = ContactsBoardState.ContactsGameConfig(
+        val game = createContactsGame(
+            manager,
+            ContactsBoardState.ContactsGameConfig(
                 blueCount = 12,
                 yellowCount = 4,
                 redCount = 2,
@@ -86,12 +201,14 @@ class GamesManagerTest {
             idGenerator = { "tricks-game-1" },
             playerIdGenerator = { playerIds.removeFirst() },
             userDao = userDao,
-            contactsAi = NoopContactsAiStart,
+            plugins = setOf(TricksServerGamePlugin()),
         )
 
-        val game = manager.createTricksGame(
+        val game = manager.createGame(
+            type = "tricks",
             players = listOf(GamePlayer("uid-alice"), GamePlayer("uid-bob")),
-        )
+            configJson = "{}",
+        ) as ServerTricksGame
 
         assertEquals("tricks", game.metadata.type)
         assertEquals(listOf("uid-alice", "uid-bob"), game.metadata.playerUids)
@@ -116,29 +233,20 @@ class GamesManagerTest {
             coEvery { upsert(any()) } answers { storedGames.add(firstArg()) }
             coEvery { list() } answers { storedGames.toList() }
         }
-        val originalManager = GamesManager(
+        val playerIds = ArrayDeque(listOf("player-alice", "player-bob"))
+        val originalManager = tricksManager(
             idGenerator = { "tricks-persisted" },
             clock = { Instant.parse("2026-03-15T12:00:00Z") },
             gameDao = gameDao,
-            userDao = mockk(),
-            contactsAi = NoopContactsAiStart,
-        )
-        val players = listOf(
-            TricksPlayer(TricksPlayerId("player-alice"), "Alice"),
-            TricksPlayer(TricksPlayerId("player-bob"), "Bob"),
+            playerIdGenerator = { playerIds.removeFirst() },
         )
 
-        val originalGame = originalManager.createTricksGameInternal(
-            mapOf(
-                "uid-alice" to players[0],
-                "uid-bob" to players[1],
-            ),
-        )
-        val restoredManager = GamesManager(
-            gameDao = gameDao,
-            userDao = mockk(),
-            contactsAi = NoopContactsAiStart,
-        )
+        val originalGame = originalManager.createGame(
+            type = "tricks",
+            players = listOf(GamePlayer("uid-alice"), GamePlayer("uid-bob")),
+            configJson = "{}",
+        ) as ServerTricksGame
+        val restoredManager = tricksManager(gameDao = gameDao)
 
         restoredManager.restorePersistedGames()
 
@@ -187,11 +295,7 @@ class GamesManagerTest {
                 storedGames.add(updated)
             }
         }
-        val managerBeforeRestart = GamesManager(
-            gameDao = gameDao,
-            userDao = mockk(),
-            contactsAi = NoopContactsAiStart,
-        )
+        val managerBeforeRestart = tricksManager(gameDao = gameDao)
 
         managerBeforeRestart.restorePersistedGames()
         val gameBeforeRestart = requireNotNull(managerBeforeRestart.tricksGame("tricks-restart"))
@@ -203,16 +307,12 @@ class GamesManagerTest {
                 .handleAction(TricksNetworkAction.PlayCard(firstCard))
                 .isSuccess,
         )
-        managerBeforeRestart.persistTricksGame(gameBeforeRestart)
+        managerBeforeRestart.persistGame(gameBeforeRestart)
         val persistedAfterAction = requireNotNull(storedGames.singleOrNull { it.id == "tricks-restart" })
         val stateBeforeRestart = gameBeforeRestart.gameFacade.gameState.value
         assertNotEquals(initialState, stateBeforeRestart)
 
-        val managerAfterRestart = GamesManager(
-            gameDao = gameDao,
-            userDao = mockk(),
-            contactsAi = NoopContactsAiStart,
-        )
+        val managerAfterRestart = tricksManager(gameDao = gameDao)
         managerAfterRestart.restorePersistedGames()
 
         val restoredGame = requireNotNull(managerAfterRestart.tricksGame("tricks-restart"))
@@ -235,13 +335,10 @@ class GamesManagerTest {
 
     @Test
     fun rejectsTricksGameWithTooFewPlayers() = runBlocking {
-        val manager = GamesManager(
-            userDao = mockk(),
-            contactsAi = NoopContactsAiStart,
-        )
+        val manager = tricksManager()
 
-        val error = assertFailsWith<IllegalArgumentException> {
-            manager.createTricksGame(listOf(GamePlayer("uid-alice")))
+        val error = assertFailsWith<InvalidGameConfigException> {
+            manager.createGame("tricks", listOf(GamePlayer("uid-alice")), "{}")
         }
 
         assertEquals("Tricks requires between 2 and 4 players", error.message)
@@ -249,25 +346,21 @@ class GamesManagerTest {
 
     @Test
     fun notificationRecipientsAreResolvedFromTheContactsRoster() = runBlocking {
-        val manager = GamesManager(
-            userDao = mockk(),
-            contactsAi = NoopContactsAiStart,
-        )
-        val game = manager.createContactsGameInternal(
-            playerBindings = players,
-            config = ContactsBoardState.ContactsGameConfig(),
-        )
+        val ids = ArrayDeque(listOf("alice", "bob"))
+        val manager = contactsManager(playerIdGenerator = { ids.removeFirst() })
+        val plugin = ContactsServerGamePlugin(NoopPushNotificationService(), NoopContactsAiStart)
+        val game = createContactsGame(manager)
 
         assertEquals(
             listOf("uid-alice"),
-            manager.notificationRecipientUids(
+            plugin.notificationRecipientUids(
                 game,
                 ContactsGameState.GamePhase.StandardTurn(ContactsBoardState.PlayerId("alice")),
             ),
         )
         assertEquals(
             playerUids,
-            manager.notificationRecipientUids(
+            plugin.notificationRecipientUids(
                 game,
                 ContactsGameState.GamePhase.GameOver(ContactsGameOverReason.EmptyGame),
             ),
@@ -299,7 +392,7 @@ class GamesManagerTest {
         val manager = GamesManager(
             gameDao = gameDao,
             userDao = mockk(),
-            contactsAi = NoopContactsAiStart,
+            plugins = setOf(ContactsServerGamePlugin(NoopPushNotificationService(), NoopContactsAiStart)),
         )
 
         manager.restorePersistedGames()
@@ -313,23 +406,23 @@ class GamesManagerTest {
     @Test
     fun createsIndependentGames() = runBlocking {
         val ids = ArrayDeque(listOf("game-1", "game-2"))
-        val manager = GamesManager(
+        val playerIds = ArrayDeque(listOf("alice", "bob", "alice", "bob"))
+        val manager = contactsManager(
             idGenerator = { ids.removeFirst() },
-            userDao = mockk(),
-            contactsAi = NoopContactsAiStart,
+            playerIdGenerator = { playerIds.removeFirst() },
         )
 
-        val first = manager.createContactsGameInternal(
-            playerBindings = players,
-            config = ContactsBoardState.ContactsGameConfig(
+        val first = createContactsGame(
+            manager,
+            ContactsBoardState.ContactsGameConfig(
                 blueCount = 12,
                 yellowCount = 4,
                 redCount = 2,
             ),
         )
-        val second = manager.createContactsGameInternal(
-            playerBindings = players,
-            config = ContactsBoardState.ContactsGameConfig(
+        val second = createContactsGame(
+            manager,
+            ContactsBoardState.ContactsGameConfig(
                 blueCount = 12,
                 yellowCount = 4,
                 redCount = 2,
@@ -349,7 +442,6 @@ class GamesManagerTest {
         val manager = GamesManager(
             idGenerator = { "gotfive-1" },
             userDao = mockk(),
-            contactsAi = NoopContactsAiStart,
         )
         val otherGame = object : ManagedGame {
             override val metadata = GameMetadata(
@@ -370,10 +462,10 @@ class GamesManagerTest {
 
     @Test
     fun runningGamesFlowEmitsUpdatesOnGameCreation() = runBlocking {
-        val manager = GamesManager(
+        val playerIds = ArrayDeque(listOf("alice", "bob"))
+        val manager = contactsManager(
             idGenerator = { "game-1" },
-            userDao = mockk(),
-            contactsAi = NoopContactsAiStart,
+            playerIdGenerator = { playerIds.removeFirst() },
         )
         val emissions = mutableListOf<List<RunningGameInfo>>()
         val job = launch(Dispatchers.Unconfined) {
@@ -383,9 +475,9 @@ class GamesManagerTest {
         assertEquals(1, emissions.size) // Initial emission
         assertEquals(0, emissions[0].size)
 
-        manager.createContactsGameInternal(
-            playerBindings = players,
-            config = ContactsBoardState.ContactsGameConfig(
+        createContactsGame(
+            manager,
+            ContactsBoardState.ContactsGameConfig(
                 blueCount = 12,
                 yellowCount = 4,
                 redCount = 2,

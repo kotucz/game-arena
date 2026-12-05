@@ -1,14 +1,13 @@
 package cz.kotu.gamearena.routes
 
-import cz.kotu.game.contacts.model.ContactsBoardState
-import cz.kotu.game.tricks.model.TricksGameConfig
 import cz.kotu.gamearena.GamesManager
+import cz.kotu.gamearena.InvalidGameConfigException
 import cz.kotu.gamearena.ManagedGame
 import cz.kotu.gamearena.RunningGamesResponseMapper
+import cz.kotu.gamearena.UnsupportedGameTypeException
 import cz.kotu.gamearena.UnknownPlayerException
 import cz.kotu.gamearena.UserPrincipal
 import cz.kotu.gamearena.model.CreateGameRequest
-import cz.kotu.gamearena.model.GameTypes
 import cz.kotu.gamearena.model.RunningGame
 import io.github.aakira.napier.Napier
 import io.ktor.http.HttpStatusCode
@@ -32,7 +31,6 @@ import io.ktor.sse.ServerSentEvent
 import io.ktor.util.AttributeKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.seconds
@@ -81,42 +79,22 @@ fun Route.gameRoutes(
 
             post {
                 val request = call.receive<CreateGameRequest>()
-                if (request.players.isEmpty()) {
-                    call.respond(HttpStatusCode.BadRequest, "At least one player is required")
-                    return@post
-                }
                 val game = try {
-                    when (request.type) {
-                        GameTypes.CONTACTS -> {
-                            val config = Json.decodeFromString(
-                                ContactsBoardState.ContactsGameConfig.serializer(),
-                                request.config,
-                            )
-                            val contactsGame = gamesManager.createContactsGame(request.players, config)
-                            runningGamesResponseMapper.toResponse(
-                                contactsGame.metadata,
-                                contactsGame.status.first(),
-                                contactsGame.playerIdsByUid,
-                            )
-                        }
-
-                        GameTypes.TRICKS -> {
-                            val config = Json.decodeFromString(TricksGameConfig.serializer(), request.config)
-                            val tricksGame = gamesManager.createTricksGame(request.players, config)
-                            runningGamesResponseMapper.toResponse(
-                                tricksGame.metadata,
-                                tricksGame.status.first(),
-                                tricksGame.playerIdsByUid,
-                            )
-                        }
-
-                        else -> {
-                            call.respond(HttpStatusCode.BadRequest, "Unsupported game type")
-                            return@post
-                        }
-                    }
-                } catch (_: SerializationException) {
-                    call.respond(HttpStatusCode.BadRequest, "Invalid game configuration")
+                    val createdGame = gamesManager.createGame(
+                        request.type,
+                        request.players,
+                        request.config,
+                    )
+                    runningGamesResponseMapper.toResponse(
+                        createdGame.metadata,
+                        createdGame.status.first(),
+                        createdGame.playerIdsByUid,
+                    )
+                } catch (e: UnsupportedGameTypeException) {
+                    call.respond(HttpStatusCode.BadRequest, e.message ?: "Unsupported game type")
+                    return@post
+                } catch (e: InvalidGameConfigException) {
+                    call.respond(HttpStatusCode.BadRequest, e.message ?: "Invalid game configuration")
                     return@post
                 } catch (e: UnknownPlayerException) {
                     call.respond(HttpStatusCode.BadRequest, e.message ?: "Unknown player")
@@ -146,12 +124,12 @@ fun Route.gameRoutes(
                     }
                 }
 
-                forGameType(GameTypes.CONTACTS) {
-                    contactsGameRoutes(runningGamesResponseMapper)
-                }
-
-                forGameType(GameTypes.TRICKS) {
-                    tricksGameRoutes(gamesManager)
+                gamesManager.gamePlugins.forEach { plugin ->
+                    forGameType(plugin.type) {
+                        with(plugin) {
+                            registerGameRoutes(gamesManager, runningGamesResponseMapper)
+                        }
+                    }
                 }
 
                 whenGameMissing {

@@ -1,6 +1,7 @@
 package cz.kotu.gamearena
 
 import cz.kotu.game.contacts.ai.ContactsAiStart
+import me.tatarka.inject.annotations.IntoSet
 import me.tatarka.inject.annotations.Provides
 import me.tatarka.inject.annotations.Scope
 
@@ -19,13 +20,24 @@ interface ServerBindings {
     @ServerScope
     fun provideGamesManager(
         database: AppDatabase,
-        notificationService: PushNotificationService,
-        contactsAi: ContactsAiStart,
+        plugins: Set<ServerGamePlugin>,
     ): GamesManager = GamesManager(
         gameDao = database.gameDao(),
         userDao = database.userDao(),
-        notificationService = notificationService,
-        contactsAi = contactsAi,
+        plugins = plugins,
     )
+
+    @Provides
+    @IntoSet
+    @ServerScope
+    fun provideTricksServerGamePlugin(): ServerGamePlugin = TricksServerGamePlugin()
+
+    @Provides
+    @IntoSet
+    @ServerScope
+    fun provideContactsServerGamePlugin(
+        notificationService: PushNotificationService,
+        contactsAi: ContactsAiStart,
+    ): ServerGamePlugin = ContactsServerGamePlugin(notificationService, contactsAi)
 
 }

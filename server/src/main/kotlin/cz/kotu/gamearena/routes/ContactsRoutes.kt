@@ -19,17 +19,12 @@ import io.ktor.server.sse.sse
 import io.ktor.sse.ServerSentEvent
 import kotlin.time.Duration.Companion.seconds
 
-private val ApplicationCall.contactsGame: ContactsGame
-    get() = requireNotNull(resolvedManagedGame as? ContactsGame) {
-        "Expected resolved game to be ContactsGame"
-    }
-
 internal fun Route.contactsGameRoutes(
     runningGamesResponseMapper: RunningGamesResponseMapper,
 ) {
     get("/contacts") {
         call.respond(
-            runningGamesResponseMapper.toContactsGameDetails(call.contactsGame),
+            runningGamesResponseMapper.toContactsGameDetails(call.contactsGameForCall()),
         )
     }
 
@@ -40,7 +35,7 @@ internal fun Route.contactsGameRoutes(
         }
         val principal = call.principal<UserPrincipal>()!!
         val facade = try {
-            call.contactsGame.forUser(principal.firebaseUid)
+            call.contactsGameForCall().forUser(principal.firebaseUid)
         } catch (_: UnknownGamePlayerException) {
             call.respond(HttpStatusCode.Forbidden, "User is not a player in this game")
             return@sse
@@ -50,7 +45,7 @@ internal fun Route.contactsGameRoutes(
 
     post("/contacts/actions") {
         val principal = call.principal<UserPrincipal>()!!
-        val game = call.contactsGame
+        val game = call.contactsGameForCall()
         val action = call.receive<ContactsNetworkAction>()
         val facade = try {
             game.forUser(principal.firebaseUid)
@@ -74,7 +69,7 @@ internal fun Route.contactsGameRoutes(
         val principal = call.principal<UserPrincipal>()!!
         val lastSentLogIndex = call.request.queryParameters["lastSentLogIndex"]?.toIntOrNull() ?: -1
         val facade = try {
-            call.contactsGame.forUser(principal.firebaseUid)
+            call.contactsGameForCall().forUser(principal.firebaseUid)
         } catch (_: UnknownGamePlayerException) {
             call.respond(HttpStatusCode.Forbidden, "User is not a player in this game")
             return@sse
@@ -91,7 +86,7 @@ internal fun Route.contactsGameRoutes(
         if (request.prompt.isBlank()) {
             call.respond(HttpStatusCode.BadRequest, "Prompt must not be empty")
         } else {
-            val game = call.contactsGame
+            val game = call.contactsGameForCall()
             val found = game.commandAiPlayer(aiId, request.prompt)
             if (found) {
                 call.respond(HttpStatusCode.Accepted)
@@ -99,5 +94,12 @@ internal fun Route.contactsGameRoutes(
                 call.respond(HttpStatusCode.NotFound, "AI player not found: $aiId")
             }
         }
+
+    }
+}
+
+private fun ApplicationCall.contactsGameForCall(): ContactsGame {
+    return requireNotNull(resolvedManagedGame as? ContactsGame) {
+        "Expected resolved game to be ContactsGame"
     }
 }

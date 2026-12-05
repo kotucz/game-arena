@@ -25,15 +25,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.seconds
 
-private val ApplicationCall.tricksGame: ServerTricksGame
-    get() = requireNotNull(resolvedManagedGame as? ServerTricksGame) {
-        "Expected resolved game to be ServerTricksGame"
-    }
-
 @Suppress("BlockingMethodInNonBlockingContext")
 internal fun Route.tricksGameRoutes(gamesManager: GamesManager) {
     get("/events") {
-        val facade = call.playerFacadeOrRespond(call.tricksGame) ?: return@get
+        val facade = call.playerFacadeOrRespond(call.tricksGame()) ?: return@get
         call.respondTextWriter(contentType = ContentType.Text.EventStream) {
             val heartbeats = flow {
                 while (currentCoroutineContext().isActive) {
@@ -52,19 +47,25 @@ internal fun Route.tricksGameRoutes(gamesManager: GamesManager) {
     }
 
     post("/actions") {
-        val game = call.tricksGame
+        val game = call.tricksGame()
         val facade = call.playerFacadeOrRespond(game) ?: return@post
         val action = call.receive<TricksNetworkAction>()
         val result = facade.handleAction(action)
         result.fold(
             onSuccess = {
-                gamesManager.persistTricksGame(game)
+                gamesManager.persistGame(game)
                 call.respond(HttpStatusCode.Accepted)
             },
             onFailure = { error ->
                 call.respond(HttpStatusCode.BadRequest, error.message ?: "Invalid action")
             },
         )
+    }
+}
+
+private fun ApplicationCall.tricksGame(): ServerTricksGame {
+    return requireNotNull(resolvedManagedGame as? ServerTricksGame) {
+        "Expected resolved game to be ServerTricksGame"
     }
 }
 
