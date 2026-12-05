@@ -20,15 +20,15 @@ plugin framework.
     `"tricks"` creation through `POST /api/games`. Tricks events expose only
     the requesting player's view state; the common game root returns metadata.
 - **Remaining:**
-  - Multi-client transport and restart verification.
+  - Server restart verification.
 - **Phase 4 progress (shared UI):** The lobby can create either Contacts or
   Tricks with game-specific config payloads. Both online games use
   `game/{gameId}` navigation; the screen resolves common game metadata and
   dispatches to the typed game screen. Tricks initial player state comes from
   its SSE event stream rather than a duplicate view GET. The local multiplayer
   screen remains available. The route integration test checks that both
-  players receive their own updated sanitized state after a successful action;
-  simultaneous live-stream and restart verification remain.
+  players with already-open SSE streams receive their own updated sanitized
+  state after a successful action. Server restart verification remains.
 - **Follow-up refactoring:** Extracting per-game server strategies/plugins out
   of `GamesManager` and `GameRoutes` is planned in
   `plans/server-game-plugins-plan.md` **after** online Tricks is complete. Until
@@ -192,7 +192,7 @@ players, and new trick-taking variants.
 - Add route tests for authorized player, authenticated non-member, missing
   game, invalid body/config, and valid/invalid actions.
 - Verify that two independent clients observe state changes and that each
-  receives only its own hand, including after reconnecting to the SSE stream.
+  receives only its own hand on already-open SSE streams and after reconnecting.
 
 ### Phase 4 — Lobby and shared UI
 

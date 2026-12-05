@@ -23,7 +23,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -35,6 +39,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class ApplicationTest {
 
@@ -338,67 +344,85 @@ class ApplicationTest {
         assertEquals("tricks", Json.decodeFromString<RunningGame>(aliceDetailsResponse.bodyAsText()).type)
         assertEquals("tricks", Json.decodeFromString<RunningGame>(bobDetailsResponse.bodyAsText()).type)
 
-        lateinit var aliceView: TricksPlayerViewState
-        aliceClient.sse("/api/games/${createdGame.id}/events") {
-            val event = incoming.first()
-            aliceView = Json.decodeFromString<TricksPlayerViewState>(requireNotNull(event.data))
-        }
-        lateinit var bobView: TricksPlayerViewState
-        bobClient.sse("/api/games/${createdGame.id}/events") {
-            val event = incoming.first()
-            bobView = Json.decodeFromString<TricksPlayerViewState>(requireNotNull(event.data))
-        }
-        assertEquals("alice", aliceView.myPlayer.displayName)
-        assertEquals("bob", bobView.myPlayer.displayName)
-        assertTrue(aliceView.opponents.all { it.player.displayName != aliceView.myPlayer.displayName })
+        coroutineScope {
+            val aliceInitial = CompletableDeferred<TricksPlayerViewState>()
+            val aliceUpdated = CompletableDeferred<TricksPlayerViewState>()
+            val bobInitial = CompletableDeferred<TricksPlayerViewState>()
+            val bobUpdated = CompletableDeferred<TricksPlayerViewState>()
 
-        val forbiddenResponse = outsiderClient.get("/api/games/${createdGame.id}")
-        assertEquals(HttpStatusCode.Forbidden, forbiddenResponse.status)
+            fun startPlayerStream(
+                client: HttpClient,
+                initial: CompletableDeferred<TricksPlayerViewState>,
+                updated: CompletableDeferred<TricksPlayerViewState>,
+            ) = async {
+                client.sse("/api/games/${createdGame.id}/events") {
+                    incoming.collect { event ->
+                        val data = event.data ?: return@collect
+                        val state = Json.decodeFromString<TricksPlayerViewState>(data)
+                        if (!initial.isCompleted) {
+                            initial.complete(state)
+                        } else if (state != initial.await()) {
+                            updated.complete(state)
+                        }
+                    }
+                }
+            }
 
-        val activePlayerView = listOf(aliceView, bobView).first { view ->
-            (view.phase as TricksGamePhase.GoalSelection).activePlayer == view.myPlayer.id
-        }
-        val actionClient = if (activePlayerView.myPlayer.id == aliceView.myPlayer.id) aliceClient else bobClient
-        val action = TricksNetworkAction.ChooseGoal(activePlayerView.availableGoals.first())
-        val forbiddenActionResponse = outsiderClient.post("/api/games/${createdGame.id}/actions") {
-            contentType(ContentType.Application.Json)
-            setBody("{}")
-        }
-        assertEquals(HttpStatusCode.Forbidden, forbiddenActionResponse.status)
+            val aliceStream = startPlayerStream(aliceClient, aliceInitial, aliceUpdated)
+            val bobStream = startPlayerStream(bobClient, bobInitial, bobUpdated)
+            try {
+                val aliceView = withTimeout(10.seconds) { aliceInitial.await() }
+                val bobView = withTimeout(10.seconds) { bobInitial.await() }
+                assertEquals("alice", aliceView.myPlayer.displayName)
+                assertEquals("bob", bobView.myPlayer.displayName)
+                assertTrue(aliceView.opponents.all { it.player.displayName != aliceView.myPlayer.displayName })
 
-        val actionResponse = actionClient.post("/api/games/${createdGame.id}/actions") {
-            contentType(ContentType.Application.Json)
-            setBody(Json.encodeToString(TricksNetworkAction.serializer(), action))
-        }
+                val forbiddenResponse = outsiderClient.get("/api/games/${createdGame.id}")
+                assertEquals(HttpStatusCode.Forbidden, forbiddenResponse.status)
 
-        assertEquals(HttpStatusCode.Accepted, actionResponse.status)
-        val persistedStateAfterAction = requireNotNull(
-            component.database.gameDao().findById(createdGame.id),
-        ).stateJson
-        assertTrue(persistedStateAfterAction != storedGame?.stateJson)
+                val activePlayerView = listOf(aliceView, bobView).first { view ->
+                    (view.phase as TricksGamePhase.GoalSelection).activePlayer == view.myPlayer.id
+                }
+                val actionClient = if (activePlayerView.myPlayer.id == aliceView.myPlayer.id) aliceClient else bobClient
+                val action = TricksNetworkAction.ChooseGoal(activePlayerView.availableGoals.first())
+                val forbiddenActionResponse = outsiderClient.post("/api/games/${createdGame.id}/actions") {
+                    contentType(ContentType.Application.Json)
+                    setBody("{}")
+                }
+                assertEquals(HttpStatusCode.Forbidden, forbiddenActionResponse.status)
 
-        lateinit var aliceViewAfterAction: TricksPlayerViewState
-        aliceClient.sse("/api/games/${createdGame.id}/events") {
-            aliceViewAfterAction = Json.decodeFromString<TricksPlayerViewState>(
-                requireNotNull(incoming.first().data),
-            )
+                val actionResponse = actionClient.post("/api/games/${createdGame.id}/actions") {
+                    contentType(ContentType.Application.Json)
+                    setBody(Json.encodeToString(TricksNetworkAction.serializer(), action))
+                }
+
+                assertEquals(HttpStatusCode.Accepted, actionResponse.status)
+                val persistedStateAfterAction = requireNotNull(
+                    component.database.gameDao().findById(createdGame.id),
+                ).stateJson
+                assertTrue(persistedStateAfterAction != storedGame?.stateJson)
+
+                val aliceViewAfterAction = withTimeout(10.seconds) { aliceUpdated.await() }
+                val bobViewAfterAction = withTimeout(10.seconds) { bobUpdated.await() }
+                assertNotEquals(aliceView, aliceViewAfterAction)
+                assertNotEquals(bobView, bobViewAfterAction)
+                assertEquals("alice", aliceViewAfterAction.myPlayer.displayName)
+                assertEquals("bob", bobViewAfterAction.myPlayer.displayName)
+                assertTrue(
+                    aliceViewAfterAction.opponents.all {
+                        it.player.displayName != aliceViewAfterAction.myPlayer.displayName
+                    },
+                )
+                assertTrue(
+                    bobViewAfterAction.opponents.all {
+                        it.player.displayName != bobViewAfterAction.myPlayer.displayName
+                    },
+                )
+            } finally {
+                aliceStream.cancelAndJoin()
+                bobStream.cancelAndJoin()
+            }
         }
-        lateinit var bobViewAfterAction: TricksPlayerViewState
-        bobClient.sse("/api/games/${createdGame.id}/events") {
-            bobViewAfterAction = Json.decodeFromString<TricksPlayerViewState>(
-                requireNotNull(incoming.first().data),
-            )
-        }
-        assertNotEquals(aliceView, aliceViewAfterAction)
-        assertNotEquals(bobView, bobViewAfterAction)
-        assertEquals("alice", aliceViewAfterAction.myPlayer.displayName)
-        assertEquals("bob", bobViewAfterAction.myPlayer.displayName)
-        assertTrue(
-            aliceViewAfterAction.opponents.all { it.player.displayName != aliceViewAfterAction.myPlayer.displayName },
-        )
-        assertTrue(
-            bobViewAfterAction.opponents.all { it.player.displayName != bobViewAfterAction.myPlayer.displayName },
-        )
     }
 
     @Test
