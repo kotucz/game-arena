@@ -4,15 +4,25 @@ import cz.kotu.game.tricks.model.TricksGameFacade
 import cz.kotu.game.tricks.model.TricksPlayer
 import cz.kotu.game.tricks.model.TricksPlayerGameAdapter
 import cz.kotu.game.tricks.model.TricksPlayerId
+import cz.kotu.gamearena.model.RunningGameStatus
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 class ServerTricksGame(
-    val id: String,
+    override val metadata: GameMetadata,
     private val gameFacade: TricksGameFacade,
     players: List<TricksPlayer>,
     playerIdsByFirebaseUid: Map<String, TricksPlayerId>,
-) {
+) : ManagedGame {
+    val id: String get() = metadata.id
+
     private val playersById = players.associateBy(TricksPlayer::id)
     private val playerIdsByFirebaseUid = playerIdsByFirebaseUid.toMap()
+
+    override val status: Flow<RunningGameStatus> = flowOf(RunningGameStatus.Unknown)
+
+    override val playerIdsByUid: Map<String, String>
+        get() = playerIdsByFirebaseUid.mapValues { (_, playerId) -> playerId.value }
 
     init {
         require(id.isNotBlank()) { "Game ID must not be blank" }

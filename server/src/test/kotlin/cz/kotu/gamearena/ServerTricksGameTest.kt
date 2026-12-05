@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.time.Instant
 
 class ServerTricksGameTest {
     private val alice = TricksPlayer(TricksPlayerId("player-alice"), "Alice")
@@ -29,7 +30,7 @@ class ServerTricksGameTest {
             ),
         )
         val game = ServerTricksGame(
-            id = "tricks-1",
+            metadata = tricksMetadata,
             gameFacade = gameFacade,
             players = listOf(alice, bob),
             playerIdsByFirebaseUid = mapOf(
@@ -56,7 +57,7 @@ class ServerTricksGameTest {
             ),
         )
         val game = ServerTricksGame(
-            id = "tricks-1",
+            metadata = tricksMetadata,
             gameFacade = gameFacade,
             players = listOf(alice, bob),
             playerIdsByFirebaseUid = mapOf(
@@ -69,4 +70,11 @@ class ServerTricksGameTest {
             game.forFirebaseUid("uid-outsider")
         }
     }
+
+    private val tricksMetadata = GameMetadata(
+        id = "tricks-1",
+        type = "tricks",
+        playerUids = listOf("uid-alice", "uid-bob"),
+        createdAt = Instant.parse("2026-12-05T00:00:00Z"),
+    )
 }

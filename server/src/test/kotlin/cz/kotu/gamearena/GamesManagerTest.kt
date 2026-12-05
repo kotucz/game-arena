@@ -4,6 +4,7 @@ import cz.kotu.game.contacts.ai.NoopContactsAiStart
 import cz.kotu.game.contacts.model.ContactsBoardState
 import cz.kotu.game.contacts.model.ContactsGameOverReason
 import cz.kotu.game.contacts.model.ContactsGameState
+import cz.kotu.gamearena.model.GamePlayer
 import cz.kotu.gamearena.model.RunningGameStatus
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -15,9 +16,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class GamesManagerTest {
@@ -56,6 +59,62 @@ class GamesManagerTest {
         assertEquals(createdAt, game.metadata.createdAt)
         assertSame(game, manager.game("game-1"))
         assertEquals("contacts", manager.runningGames().single().type)
+    }
+
+    @Test
+    fun createsAndFindsTricksGameWithServerOnlyFirebaseBindings() = runBlocking {
+        val playerIds = ArrayDeque(listOf("tricks-player-alice", "tricks-player-bob"))
+        val userDao = mockk<UserDao> {
+            coEvery { findByFirebaseUid("uid-alice") } returns User(
+                firebaseUid = "uid-alice",
+                username = "Alice",
+                usernameLower = "alice",
+            )
+            coEvery { findByFirebaseUid("uid-bob") } returns User(
+                firebaseUid = "uid-bob",
+                username = "Bob",
+                usernameLower = "bob",
+            )
+        }
+        val manager = GamesManager(
+            idGenerator = { "tricks-game-1" },
+            playerIdGenerator = { playerIds.removeFirst() },
+            userDao = userDao,
+            contactsAi = NoopContactsAiStart,
+        )
+
+        val game = manager.createTricksGame(
+            players = listOf(GamePlayer("uid-alice"), GamePlayer("uid-bob")),
+        )
+
+        assertEquals("tricks", game.metadata.type)
+        assertEquals(listOf("uid-alice", "uid-bob"), game.metadata.playerUids)
+        assertEquals(
+            mapOf(
+                "uid-alice" to "tricks-player-alice",
+                "uid-bob" to "tricks-player-bob",
+            ),
+            game.playerIdsByUid,
+        )
+        assertTrue(game.playerIdsByUid.values.none { it in game.metadata.playerUids })
+        assertSame(game, manager.tricksGame(game.id))
+        assertNull(manager.contactsGame(game.id))
+        assertEquals("tricks", manager.runningGames().single().type)
+        assertEquals(RunningGameStatus.Unknown, manager.runningGames().single().status)
+    }
+
+    @Test
+    fun rejectsTricksGameWithTooFewPlayers() = runBlocking {
+        val manager = GamesManager(
+            userDao = mockk(),
+            contactsAi = NoopContactsAiStart,
+        )
+
+        val error = assertFailsWith<IllegalArgumentException> {
+            manager.createTricksGame(listOf(GamePlayer("uid-alice")))
+        }
+
+        assertEquals("Tricks requires between 2 and 4 players", error.message)
     }
 
     @Test

@@ -9,6 +9,10 @@ import cz.kotu.game.contacts.model.ContactsGameState
 import cz.kotu.game.contacts.model.ContactsPlayerFacade
 import cz.kotu.game.contacts.model.ContactsPlayerGameAdapter
 import cz.kotu.game.contacts.model.GameLogEntry
+import cz.kotu.game.tricks.model.TricksGameConfig
+import cz.kotu.game.tricks.model.TricksGameFacadeImpl
+import cz.kotu.game.tricks.model.TricksPlayer
+import cz.kotu.game.tricks.model.TricksPlayerId
 import cz.kotu.gamearena.model.GamePlayer
 import cz.kotu.gamearena.model.RunningGameStatus
 import io.github.aakira.napier.Napier
@@ -95,7 +99,7 @@ class GamesManager(
         val playerIds = playerBindings.map(ManagedContactsPlayer::playerId)
         require(playerIds.distinct().size == playerIds.size) { "Contacts player IDs must be unique" }
         val playerUids = playerBindings.map(ManagedContactsPlayer::firebaseUid)
-        val metadata = newMetadata(playerUids)
+        val metadata = newMetadata("contacts", playerUids)
         val impl = ContactsGameFacadeImpl(
             playerIds,
             config,
@@ -110,6 +114,62 @@ class GamesManager(
         games[metadata.id] = game
         gamesUpdated.value++
         activate(game)
+        game
+    }
+
+    suspend fun createTricksGame(
+        players: List<GamePlayer>,
+        config: TricksGameConfig = TricksGameConfig(),
+    ): ServerTricksGame {
+        require(players.size in MIN_TRICKS_PLAYERS..MAX_TRICKS_PLAYERS) {
+            "Tricks requires between $MIN_TRICKS_PLAYERS and $MAX_TRICKS_PLAYERS players"
+        }
+        require(players.all { it.uid.isNotBlank() }) { "Tricks player UIDs must not be blank" }
+        require(players.map(GamePlayer::uid).distinct().size == players.size) {
+            "Tricks player UIDs must be unique"
+        }
+        val playerBindings = players.associate { gamePlayer ->
+            val user = userDao.findByFirebaseUid(gamePlayer.uid)
+                ?: throw UnknownPlayerException(gamePlayer.uid)
+            user.firebaseUid to TricksPlayer(
+                id = TricksPlayerId(playerIdGenerator()),
+                displayName = user.username,
+            )
+        }
+        return createTricksGameInternal(playerBindings, config)
+    }
+
+    internal suspend fun createTricksGameInternal(
+        playerBindings: Map<String, TricksPlayer>,
+        config: TricksGameConfig = TricksGameConfig(),
+    ): ServerTricksGame = gamesMutex.withLock {
+        require(playerBindings.size in MIN_TRICKS_PLAYERS..MAX_TRICKS_PLAYERS) {
+            "Tricks requires between $MIN_TRICKS_PLAYERS and $MAX_TRICKS_PLAYERS players"
+        }
+        require(playerBindings.keys.all(String::isNotBlank)) {
+            "Tricks player UIDs must not be blank"
+        }
+        val players = playerBindings.values.toList()
+        require(players.all { it.displayName.isNotBlank() }) {
+            "Tricks player usernames must not be blank"
+        }
+        require(players.map { it.displayName.lowercase() }.distinct().size == players.size) {
+            "Tricks player usernames must be unique"
+        }
+        require(players.map(TricksPlayer::id).distinct().size == players.size) {
+            "Tricks player IDs must be unique"
+        }
+        require(players.all { it.id.value.isNotBlank() }) { "Tricks player IDs must not be blank" }
+
+        val metadata = newMetadata("tricks", playerBindings.keys.toList())
+        val game = ServerTricksGame(
+            metadata = metadata,
+            gameFacade = TricksGameFacadeImpl(players.map(TricksPlayer::id), config),
+            players = players,
+            playerIdsByFirebaseUid = playerBindings.mapValues { (_, player) -> player.id },
+        )
+        games[metadata.id] = game
+        gamesUpdated.value++
         game
     }
 
@@ -134,6 +194,8 @@ class GamesManager(
     fun game(id: String): ManagedGame? = games[id]
 
     fun contactsGame(id: String): ContactsGame? = games[id] as? ContactsGame
+
+    fun tricksGame(id: String): ServerTricksGame? = games[id] as? ServerTricksGame
 
     fun runningGames(): List<RunningGameInfo> = games.values.map { game ->
         game.toRunningGameInfo()
@@ -317,13 +379,13 @@ class GamesManager(
         status = status,
     )
 
-    private fun newMetadata(playerUids: List<String>): GameMetadata {
+    private fun newMetadata(type: String, playerUids: List<String>): GameMetadata {
         var id: String
         do {
             id = idGenerator()
             require(id.isNotBlank()) { "Game ID must not be blank" }
         } while (games.containsKey(id))
-        return GameMetadata(id = id, type = "contacts", playerUids = playerUids, createdAt = clock())
+        return GameMetadata(id = id, type = type, playerUids = playerUids, createdAt = clock())
     }
 
     private fun encodePlayerBindings(bindings: List<ManagedContactsPlayer>): String =
@@ -402,6 +464,8 @@ data class ManagedContactsPlayer(
 )
 
 private const val GEMINI_AI_USERNAME = "ai:gemini"
+private const val MIN_TRICKS_PLAYERS = 2
+private const val MAX_TRICKS_PLAYERS = 4
 
 class UnknownPlayerException(uid: String) : Exception("Unknown player uid: $uid")
 class UnknownGamePlayerException(uid: String) : Exception("User is not a player in this game: $uid")
