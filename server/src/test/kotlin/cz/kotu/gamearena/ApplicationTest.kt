@@ -33,6 +33,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class ApplicationTest {
@@ -375,6 +376,29 @@ class ApplicationTest {
             component.database.gameDao().findById(createdGame.id),
         ).stateJson
         assertTrue(persistedStateAfterAction != storedGame?.stateJson)
+
+        lateinit var aliceViewAfterAction: TricksPlayerViewState
+        aliceClient.sse("/api/games/${createdGame.id}/events") {
+            aliceViewAfterAction = Json.decodeFromString<TricksPlayerViewState>(
+                requireNotNull(incoming.first().data),
+            )
+        }
+        lateinit var bobViewAfterAction: TricksPlayerViewState
+        bobClient.sse("/api/games/${createdGame.id}/events") {
+            bobViewAfterAction = Json.decodeFromString<TricksPlayerViewState>(
+                requireNotNull(incoming.first().data),
+            )
+        }
+        assertNotEquals(aliceView, aliceViewAfterAction)
+        assertNotEquals(bobView, bobViewAfterAction)
+        assertEquals("alice", aliceViewAfterAction.myPlayer.displayName)
+        assertEquals("bob", bobViewAfterAction.myPlayer.displayName)
+        assertTrue(
+            aliceViewAfterAction.opponents.all { it.player.displayName != aliceViewAfterAction.myPlayer.displayName },
+        )
+        assertTrue(
+            bobViewAfterAction.opponents.all { it.player.displayName != bobViewAfterAction.myPlayer.displayName },
+        )
     }
 
     @Test

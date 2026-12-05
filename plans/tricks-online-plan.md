@@ -26,7 +26,9 @@ plugin framework.
   `game/{gameId}` navigation; the screen resolves common game metadata and
   dispatches to the typed game screen. Tricks initial player state comes from
   its SSE event stream rather than a duplicate view GET. The local multiplayer
-  screen remains available. Manual multi-client verification remains.
+  screen remains available. The route integration test checks that both
+  players receive their own updated sanitized state after a successful action;
+  simultaneous live-stream and restart verification remain.
 - **Follow-up refactoring:** Extracting per-game server strategies/plugins out
   of `GamesManager` and `GameRoutes` is planned in
   `plans/server-game-plugins-plan.md` **after** online Tricks is complete. Until
