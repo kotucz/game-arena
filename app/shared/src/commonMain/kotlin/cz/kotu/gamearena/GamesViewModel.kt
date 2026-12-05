@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.kotu.game.contacts.model.ContactsBoardState
+import cz.kotu.game.tricks.model.TricksGameConfig
 import cz.kotu.gamearena.model.AvailablePlayer
 import cz.kotu.gamearena.model.GamePlayer
 import cz.kotu.gamearena.model.GameTypes
@@ -55,6 +56,9 @@ class GamesViewModel(
         )
     )
     val configText: StateFlow<String> = _configText.asStateFlow()
+
+    private val _selectedGameType = MutableStateFlow(GameTypes.CONTACTS)
+    val selectedGameType: StateFlow<String> = _selectedGameType.asStateFlow()
 
     val createGameDialogVisible = mutableStateOf(false)
 
@@ -119,6 +123,19 @@ class GamesViewModel(
         _configText.value = text
     }
 
+    fun selectGameType(type: String) {
+        if (type !in setOf(GameTypes.CONTACTS, GameTypes.TRICKS)) return
+        _selectedGameType.value = type
+        _configText.value = when (type) {
+            GameTypes.CONTACTS -> Json.encodeToString(
+                ContactsBoardState.ContactsGameConfig.serializer(),
+                ContactsBoardState.ContactsGameConfig(blueCount = 8, yellowCount = 4, redCount = 2),
+            )
+            GameTypes.TRICKS -> Json.encodeToString(TricksGameConfig.serializer(), TricksGameConfig())
+            else -> error("Unsupported game type: $type")
+        }
+    }
+
     fun logout() {
         viewModelScope.launch {
             authManager.logout()
@@ -135,7 +152,13 @@ class GamesViewModel(
             _creatingGame.value = true
             _error.value = null
             val players = _selectedPlayers.value.map { GamePlayer(it.uid) }
-            gamesClient.createGame(type = GameTypes.CONTACTS, players = players, config = _configText.value).fold(
+            val type = _selectedGameType.value
+            if (type == GameTypes.TRICKS && players.size !in 2..4) {
+                _error.value = "Tricks requires 2 to 4 players"
+                _creatingGame.value = false
+                return@launch
+            }
+            gamesClient.createGame(type = type, players = players, config = _configText.value).fold(
                 onSuccess = { game ->
                     _creatingGame.value = false
                     onSuccess(game)

@@ -71,6 +71,7 @@ import gamearena.app.shared.generated.resources.contacts_status_game_over_all_co
 import gamearena.app.shared.generated.resources.contacts_status_game_over_red_connected
 import gamearena.app.shared.generated.resources.contacts_status_player_turn
 import gamearena.app.shared.generated.resources.contacts_status_waiting_for_multi_connect
+import gamearena.app.shared.generated.resources.tricks_game_name
 import gamearena.app.shared.generated.resources.tricks_start_local
 import org.jetbrains.compose.resources.stringResource
 
@@ -322,6 +323,7 @@ private fun RunningGameCard(
                 Text(
                     when (game.type) {
                         GameTypes.CONTACTS -> stringResource(Res.string.contacts_game_name)
+                        GameTypes.TRICKS -> stringResource(Res.string.tricks_game_name)
                         else -> game.type.replaceFirstChar { it.uppercase() }
                     },
                 )

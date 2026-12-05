@@ -7,6 +7,10 @@
     <string name="arena_logout">Logout</string>
     <string name="arena_start_got_five">Start Got Five</string>
     <string name="arena_create_contacts_game">Create Contacts game</string>
+    <string name="arena_create_tricks_game">Create Tricks game</string>
+    <string name="arena_game_type_contacts">Contacts</string>
+    <string name="arena_game_type_tricks">Tricks</string>
+    <string name="arena_tricks_player_count_requirement">Tricks games require 2 to 4 players.</string>
     <string name="arena_debug">Debug</string>
     <string name="arena_running_games">Running games</string>
     <string name="arena_online_games">Online games</string>

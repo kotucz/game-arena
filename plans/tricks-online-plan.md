@@ -20,8 +20,12 @@ plugin framework.
     `"tricks"` creation through `POST /api/games`. Details and events expose
     only the requesting player's view state.
 - **Remaining:**
-  - Lobby creation/routing and online Tricks UI in `app/shared`.
   - Multi-client transport and restart verification.
+- **Phase 4 progress (shared UI):** The lobby can create either Contacts or
+  Tricks with game-specific config payloads, and lobby selections route Tricks
+  games to the existing player screen backed by `NetworkTricksGameFacade`.
+  The local multiplayer screen remains available. Focused UI tests and manual
+  multi-client verification remain.
 - **Follow-up refactoring:** Extracting per-game server strategies/plugins out
   of `GamesManager` and `GameRoutes` is planned in
   `plans/server-game-plugins-plan.md` **after** online Tricks is complete. Until
