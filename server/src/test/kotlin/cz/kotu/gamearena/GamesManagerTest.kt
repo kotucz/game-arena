@@ -4,6 +4,8 @@ import cz.kotu.game.contacts.ai.NoopContactsAiStart
 import cz.kotu.game.contacts.model.ContactsBoardState
 import cz.kotu.game.contacts.model.ContactsGameOverReason
 import cz.kotu.game.contacts.model.ContactsGameState
+import cz.kotu.game.tricks.model.TricksPlayer
+import cz.kotu.game.tricks.model.TricksPlayerId
 import cz.kotu.gamearena.model.GamePlayer
 import cz.kotu.gamearena.model.RunningGameStatus
 import io.mockk.coEvery
@@ -101,6 +103,50 @@ class GamesManagerTest {
         assertNull(manager.contactsGame(game.id))
         assertEquals("tricks", manager.runningGames().single().type)
         assertEquals(RunningGameStatus.Unknown, manager.runningGames().single().status)
+    }
+
+    @Test
+    fun persistsAndRestoresTricksGameThroughManager() = runBlocking {
+        val storedGames = mutableListOf<StoredGame>()
+        val gameDao = mockk<GameDao> {
+            coEvery { upsert(any()) } answers { storedGames.add(firstArg()) }
+            coEvery { list() } answers { storedGames.toList() }
+        }
+        val originalManager = GamesManager(
+            idGenerator = { "tricks-persisted" },
+            clock = { Instant.parse("2026-03-15T12:00:00Z") },
+            gameDao = gameDao,
+            userDao = mockk(),
+            contactsAi = NoopContactsAiStart,
+        )
+        val players = listOf(
+            TricksPlayer(TricksPlayerId("player-alice"), "Alice"),
+            TricksPlayer(TricksPlayerId("player-bob"), "Bob"),
+        )
+
+        val originalGame = originalManager.createTricksGameInternal(
+            mapOf(
+                "uid-alice" to players[0],
+                "uid-bob" to players[1],
+            ),
+        )
+        val restoredManager = GamesManager(
+            gameDao = gameDao,
+            userDao = mockk(),
+            contactsAi = NoopContactsAiStart,
+        )
+
+        restoredManager.restorePersistedGames()
+
+        val restoredGame = restoredManager.tricksGame("tricks-persisted")
+        assertEquals(1, storedGames.size)
+        assertEquals(originalGame.metadata, restoredGame?.metadata)
+        assertEquals(originalGame.players, restoredGame?.players)
+        assertEquals(
+            originalGame.gameFacade.gameState.value,
+            restoredGame?.gameFacade?.gameState?.value,
+        )
+        assertEquals(originalGame.playerIdsByUid, restoredGame?.playerIdsByUid)
     }
 
     @Test

@@ -10,13 +10,14 @@ import kotlinx.coroutines.flow.flowOf
 
 class ServerTricksGame(
     override val metadata: GameMetadata,
-    private val gameFacade: TricksGameFacade,
+    internal val gameFacade: TricksGameFacade,
     players: List<TricksPlayer>,
     playerIdsByFirebaseUid: Map<String, TricksPlayerId>,
 ) : ManagedGame {
     val id: String get() = metadata.id
 
-    private val playersById = players.associateBy(TricksPlayer::id)
+    internal val players = players.toList()
+    private val playersById = this.players.associateBy(TricksPlayer::id)
     private val playerIdsByFirebaseUid = playerIdsByFirebaseUid.toMap()
 
     override val status: Flow<RunningGameStatus> = flowOf(RunningGameStatus.Unknown)
@@ -53,6 +54,14 @@ class ServerTricksGame(
             ),
         )
     }
+
+    internal fun persistedPlayerBindings(): List<PersistedTricksPlayer> =
+        players.map { player ->
+            val firebaseUid = playerIdsByFirebaseUid.entries
+                .first { (_, playerId) -> playerId == player.id }
+                .key
+            PersistedTricksPlayer(firebaseUid, player)
+        }
 }
 
 class UnknownTricksGamePlayerException(firebaseUid: String) :

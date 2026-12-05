@@ -50,6 +50,7 @@ class GamesManager(
     private val games = ConcurrentHashMap<String, ManagedGame>()
     private val gamesUpdated = MutableStateFlow(0)
     private val json = Json { ignoreUnknownKeys = true }
+    private val tricksPersistence = TricksGamePersistence(json, clock)
     private val gamesMutex = Mutex()
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -168,9 +169,14 @@ class GamesManager(
             players = players,
             playerIdsByFirebaseUid = playerBindings.mapValues { (_, player) -> player.id },
         )
+        persistTricksGame(game)
         games[metadata.id] = game
         gamesUpdated.value++
         game
+    }
+
+    internal suspend fun persistTricksGame(game: ServerTricksGame) {
+        gameDao?.upsert(tricksPersistence.toStoredGame(game))
     }
 
     private fun activate(game: ContactsGame) {
@@ -236,6 +242,10 @@ class GamesManager(
             records.forEach { record ->
                 try {
                     when (record.type) {
+                        "tricks" -> {
+                            val game = tricksPersistence.restore(record)
+                            games[game.id] = game
+                        }
                         "contacts" -> {
                             val playerBindings = decodePlayerBindings(record.playersJson)
                             val metadata = GameMetadata(
@@ -269,7 +279,7 @@ class GamesManager(
                         }
                     }
                 } catch (e: Exception) {
-                    Napier.e("Failed to load game: $record", e)
+                    Napier.e("Failed to load game ${record.id} (${record.type})", e)
                 }
             }
             gamesUpdated.value++
