@@ -1,5 +1,6 @@
 package cz.kotu.game.tricks.model
 
+import cz.kotu.gamearena.network.handleGameSseError
 import io.github.aakira.napier.Napier
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.sse.SSEClientException
@@ -71,33 +72,18 @@ class NetworkTricksGameFacade(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
-                if (!handleSseError(error)) return@flow
+                val shouldRetry = handleGameSseError(
+                    error = error,
+                    status = (error as? SSEClientException)?.response?.status,
+                    onGameNotFound = onGameNotFound,
+                    onUnauthorized = null,
+                    awaitLogin = awaitLogin,
+                    onError = { failure ->
+                        Napier.w(failure) { "Tricks game event stream failed for $eventsEndpoint" }
+                    },
+                )
+                if (!shouldRetry) return@flow
             }
         }
-    }
-
-    private suspend fun handleSseError(error: Throwable): Boolean {
-        if (error is SSEClientException) {
-            when (error.response?.status) {
-                HttpStatusCode.NotFound -> {
-                    onGameNotFound?.invoke()
-                    return false
-                }
-
-                HttpStatusCode.Unauthorized -> {
-                    if (awaitLogin != null) {
-                        awaitLogin.invoke()
-                    } else {
-                        delay(1.seconds)
-                    }
-                    return true
-                }
-
-                else -> Unit
-            }
-        }
-        Napier.w(error) { "Tricks game event stream failed for $eventsEndpoint" }
-        delay(1.seconds)
-        return true
     }
 }

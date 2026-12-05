@@ -1,5 +1,6 @@
 package cz.kotu.game.contacts.model
 
+import cz.kotu.gamearena.network.handleGameSseError
 import io.github.aakira.napier.Napier
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.sse.SSEClientException
@@ -26,7 +27,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 class NetworkContactsGameFacade(
@@ -87,32 +87,17 @@ class NetworkContactsGameFacade(
     }
 
     private suspend fun handleSseError(error: Throwable): Boolean {
-        if (error is SSEClientException) {
-            when (error.response?.status) {
-                HttpStatusCode.NotFound -> {
-                    logLocal("Game not found (404)")
-                    onGameNotFound?.invoke()
-                    return false
-                }
-                HttpStatusCode.Unauthorized -> {
-                    logLocal("Session unauthorized (401)")
-                    if (awaitLogin != null) {
-                        awaitLogin.invoke()
-                    } else {
-                        delay(1000.milliseconds)
-                    }
-                    return true
-                }
-                else -> {
-                    onError(error)
-                    delay(1000.milliseconds)
-                    return true
-                }
-            }
-        }
-        onError(error)
-        delay(1000.milliseconds)
-        return true
+        return handleGameSseError(
+            error = error,
+            status = (error as? SSEClientException)?.response?.status,
+            onGameNotFound = {
+                logLocal("Game not found (404)")
+                onGameNotFound?.invoke()
+            },
+            onUnauthorized = { logLocal("Session unauthorized (401)") },
+            awaitLogin = awaitLogin,
+            onError = ::onError,
+        )
     }
 
     private fun gameLogs(): Flow<Unit> = flow {
