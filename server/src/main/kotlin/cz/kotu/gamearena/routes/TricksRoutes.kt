@@ -8,6 +8,7 @@ import cz.kotu.gamearena.UnknownTricksGamePlayerException
 import cz.kotu.gamearena.UserPrincipal
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.principal
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -25,17 +26,20 @@ import kotlinx.coroutines.isActive
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.seconds
 
+private val ApplicationCall.tricksGame: ServerTricksGame
+    get() = requireNotNull(resolvedManagedGame as? ServerTricksGame) {
+        "Expected resolved game to be ServerTricksGame"
+    }
+
 @Suppress("BlockingMethodInNonBlockingContext")
 internal fun Route.tricksGameRoutes(gamesManager: GamesManager) {
-    get("/api/games/{gameId}") {
-        val game = call.findTricksGame(gamesManager) ?: return@get
-        val facade = call.playerFacadeOrRespond(game) ?: return@get
+    get {
+        val facade = call.playerFacadeOrRespond(call.tricksGame) ?: return@get
         call.respond(facade.viewState.first())
     }
 
-    get("/api/games/{gameId}/events") {
-        val game = call.findTricksGame(gamesManager) ?: return@get
-        val facade = call.playerFacadeOrRespond(game) ?: return@get
+    get("/events") {
+        val facade = call.playerFacadeOrRespond(call.tricksGame) ?: return@get
         call.respondTextWriter(contentType = ContentType.Text.EventStream) {
             val heartbeats = flow {
                 while (currentCoroutineContext().isActive) {
@@ -53,8 +57,8 @@ internal fun Route.tricksGameRoutes(gamesManager: GamesManager) {
         }
     }
 
-    post("/api/games/{gameId}/actions") {
-        val game = call.findTricksGame(gamesManager) ?: return@post
+    post("/actions") {
+        val game = call.tricksGame
         val facade = call.playerFacadeOrRespond(game) ?: return@post
         val action = call.receive<TricksNetworkAction>()
         val result = facade.handleAction(action)
@@ -70,18 +74,7 @@ internal fun Route.tricksGameRoutes(gamesManager: GamesManager) {
     }
 }
 
-private suspend fun io.ktor.server.application.ApplicationCall.findTricksGame(
-    gamesManager: GamesManager,
-): ServerTricksGame? {
-    val gameId = parameters["gameId"]
-    val game = gameId?.let(gamesManager::tricksGame)
-    if (game == null) {
-        respond(HttpStatusCode.NotFound, "Game not found")
-    }
-    return game
-}
-
-private suspend fun io.ktor.server.application.ApplicationCall.playerFacadeOrRespond(
+private suspend fun ApplicationCall.playerFacadeOrRespond(
     game: ServerTricksGame,
 ): ServerTricksGameFacade? {
     val firebaseUid = principal<UserPrincipal>()?.firebaseUid

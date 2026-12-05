@@ -426,4 +426,50 @@ class ApplicationTest {
         assertEquals(HttpStatusCode.NotFound, logsResponse.status)
         assertEquals("Game not found", logsResponse.bodyAsText())
     }
+
+    @Test
+    fun unauthenticatedGameSubroutesReturnUnauthorizedEvenWhenGameIsMissing() = testApplication {
+        val component = TestServerComponent::class.create()
+        application { module(component) }
+
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/games/missing").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/games/missing/contacts").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.post("/api/games/missing/actions").status)
+    }
+
+    @Test
+    fun gameSubroutesAreIsolatedByResolvedGameType() = testApplication {
+        val component = TestServerComponent::class.create()
+        application { module(component) }
+        ensureTestUser(component.database, "alice")
+        ensureTestUser(component.database, "bob")
+        val aliceClient = createAuthenticatedClient(component, "alice")
+
+        val contactsResponse = aliceClient.post("/api/games") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"type":"contacts","players":[{"uid":"uid-alice"},{"uid":"uid-bob"}],"config":"{}"}""")
+        }
+        assertEquals(HttpStatusCode.Created, contactsResponse.status)
+        val contactsId = Json.decodeFromString<RunningGame>(contactsResponse.bodyAsText()).id
+
+        val tricksResponse = aliceClient.post("/api/games") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"type":"tricks","players":[{"uid":"uid-alice"},{"uid":"uid-bob"}],"config":"{}"}""")
+        }
+        assertEquals(HttpStatusCode.Created, tricksResponse.status)
+        val tricksId = Json.decodeFromString<RunningGame>(tricksResponse.bodyAsText()).id
+
+        assertEquals(HttpStatusCode.NotFound, aliceClient.get("/api/games/$contactsId").status)
+        assertEquals(HttpStatusCode.NotFound, aliceClient.get("/api/games/$contactsId/events").status)
+        assertEquals(
+            HttpStatusCode.NotFound,
+            aliceClient.post("/api/games/$contactsId/actions") {
+                contentType(ContentType.Application.Json)
+                setBody("{}")
+            }.status,
+        )
+
+        assertEquals(HttpStatusCode.NotFound, aliceClient.get("/api/games/$tricksId/contacts").status)
+        assertEquals(HttpStatusCode.NotFound, aliceClient.get("/api/games/$tricksId/logs").status)
+    }
 }
