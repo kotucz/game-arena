@@ -4,6 +4,9 @@ import cz.kotu.game.contacts.ai.NoopContactsAiStart
 import cz.kotu.game.contacts.model.ContactsBoardState
 import cz.kotu.game.contacts.model.ContactsGameOverReason
 import cz.kotu.game.contacts.model.ContactsGameState
+import cz.kotu.game.tricks.model.TricksGamePhase
+import cz.kotu.game.tricks.model.TricksGameRules
+import cz.kotu.game.tricks.model.TricksNetworkAction
 import cz.kotu.game.tricks.model.TricksPlayer
 import cz.kotu.game.tricks.model.TricksPlayerId
 import cz.kotu.gamearena.model.GamePlayer
@@ -19,6 +22,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -147,6 +151,86 @@ class GamesManagerTest {
             restoredGame?.gameFacade?.gameState?.value,
         )
         assertEquals(originalGame.playerIdsByUid, restoredGame?.playerIdsByUid)
+    }
+
+    @Test
+    fun restoredTricksGameAcceptsAndPersistsTheNextLegalAction() = runBlocking {
+        val players = listOf(
+            TricksPlayer(TricksPlayerId("player-alice"), "Alice"),
+            TricksPlayer(TricksPlayerId("player-bob"), "Bob"),
+        )
+        val initialState = TricksGameRules.initialGameState(
+            players = players.map(TricksPlayer::id),
+            deckShuffler = { deck -> deck },
+            startingPlayerId = players.first().id,
+            goals = players.associate { it.id to emptyList() },
+        )
+        val storedGames = mutableListOf(
+            StoredGame(
+                id = "tricks-restart",
+                type = "tricks",
+                playersJson = Json.encodeToString<List<PersistedTricksPlayer>>(
+                    listOf(
+                        PersistedTricksPlayer("uid-alice", players[0]),
+                        PersistedTricksPlayer("uid-bob", players[1]),
+                    ),
+                ),
+                createdAtMillis = Instant.parse("2026-03-15T12:00:00Z").toEpochMilliseconds(),
+                stateJson = Json.encodeToString(initialState),
+            ),
+        )
+        val gameDao = mockk<GameDao> {
+            coEvery { list() } answers { storedGames.toList() }
+            coEvery { upsert(any()) } answers {
+                val updated = firstArg<StoredGame>()
+                storedGames.removeAll { it.id == updated.id }
+                storedGames.add(updated)
+            }
+        }
+        val managerBeforeRestart = GamesManager(
+            gameDao = gameDao,
+            userDao = mockk(),
+            contactsAi = NoopContactsAiStart,
+        )
+
+        managerBeforeRestart.restorePersistedGames()
+        val gameBeforeRestart = requireNotNull(managerBeforeRestart.tricksGame("tricks-restart"))
+        val firstPlayerId = (initialState.phase as TricksGamePhase.PlayerTurn).activePlayer
+        val firstPlayerUid = if (firstPlayerId == players[0].id) "uid-alice" else "uid-bob"
+        val firstCard = initialState.hands.getValue(firstPlayerId).first()
+        assertTrue(
+            gameBeforeRestart.forFirebaseUid(firstPlayerUid)
+                .handleAction(TricksNetworkAction.PlayCard(firstCard))
+                .isSuccess,
+        )
+        managerBeforeRestart.persistTricksGame(gameBeforeRestart)
+        val persistedAfterAction = requireNotNull(storedGames.singleOrNull { it.id == "tricks-restart" })
+        val stateBeforeRestart = gameBeforeRestart.gameFacade.gameState.value
+        assertNotEquals(initialState, stateBeforeRestart)
+
+        val managerAfterRestart = GamesManager(
+            gameDao = gameDao,
+            userDao = mockk(),
+            contactsAi = NoopContactsAiStart,
+        )
+        managerAfterRestart.restorePersistedGames()
+
+        val restoredGame = requireNotNull(managerAfterRestart.tricksGame("tricks-restart"))
+        assertEquals(gameBeforeRestart.metadata, restoredGame.metadata)
+        assertEquals(gameBeforeRestart.players, restoredGame.players)
+        assertEquals(gameBeforeRestart.playerIdsByUid, restoredGame.playerIdsByUid)
+        assertEquals(stateBeforeRestart, restoredGame.gameFacade.gameState.value)
+        assertEquals(persistedAfterAction.stateJson, Json.encodeToString(restoredGame.gameFacade.gameState.value))
+
+        val nextPlayerId = (stateBeforeRestart.phase as TricksGamePhase.PlayerTurn).activePlayer
+        val nextPlayerUid = if (nextPlayerId == players[0].id) "uid-alice" else "uid-bob"
+        val nextCard = TricksGameRules.legalPlays(stateBeforeRestart, nextPlayerId).first()
+        assertTrue(
+            restoredGame.forFirebaseUid(nextPlayerUid)
+                .handleAction(TricksNetworkAction.PlayCard(nextCard))
+                .isSuccess,
+        )
+        assertNotEquals(stateBeforeRestart, restoredGame.gameFacade.gameState.value)
     }
 
     @Test
