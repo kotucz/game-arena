@@ -40,8 +40,10 @@ import cz.kotu.game.tricks.TricksMultiPlayerScreen
 import cz.kotu.game.tricks.TricksPlayerScreen
 import cz.kotu.game.tricks.TricksPlayerViewModel
 import cz.kotu.game.tricks.model.NetworkTricksGameFacade
-import cz.kotu.game.tricks.model.TricksPlayerViewState
+import cz.kotu.game.tricks.model.TricksPlayer
+import cz.kotu.game.tricks.model.TricksPlayerId
 import cz.kotu.gamearena.model.GameTypes
+import cz.kotu.gamearena.model.RunningGame
 import gamearena.app.shared.generated.resources.Res
 import gamearena.app.shared.generated.resources.arena_back_to_games
 import gamearena.app.shared.generated.resources.arena_enable_notifications
@@ -54,9 +56,8 @@ internal const val GAMES_ROUTE = "games"
 internal const val GOT_FIVE_ROUTE = "got-five"
 internal const val TRICKS_LOCAL_ROUTE = "tricks-local"
 internal const val DEBUG_ROUTE = "debug"
-internal const val CONTACTS_GAME_ROUTE = "game/{gameId}"
-internal const val TRICKS_GAME_ROUTE = "tricks/{gameId}"
-internal const val CONTACTS_GAME_ID_ARGUMENT = "gameId"
+internal const val GAME_ROUTE = "game/{gameId}"
+internal const val GAME_ID_ARGUMENT = "gameId"
 
 @Composable
 @Preview
@@ -132,14 +133,7 @@ fun App(
                             onStartGotFive = { navController.navigate(GOT_FIVE_ROUTE) },
                             onStartTricksLocal = { navController.navigate(TRICKS_LOCAL_ROUTE) },
                             onDebugClick = { navController.navigate(DEBUG_ROUTE) },
-                            onGameClick = { game ->
-                                val route = if (game.type == GameTypes.TRICKS) {
-                                    "tricks/${game.id}"
-                                } else {
-                                    "game/${game.id}"
-                                }
-                                navController.navigate(route)
-                            },
+                            onGameClick = { game -> navController.navigate("game/${game.id}") },
                         )
                     }
 
@@ -165,38 +159,18 @@ fun App(
                     }
 
                     composable(
-                        route = CONTACTS_GAME_ROUTE,
+                        route = GAME_ROUTE,
                         arguments = listOf(
-                            navArgument(CONTACTS_GAME_ID_ARGUMENT) {
+                            navArgument(GAME_ID_ARGUMENT) {
                                 type = NavType.StringType
                             },
                         ),
                     ) { entry ->
                         val gameId = entry.arguments?.read {
-                            getString(CONTACTS_GAME_ID_ARGUMENT)
+                            getString(GAME_ID_ARGUMENT)
                         }
                         if (gameId != null) {
-                            ContactsGameScreen(
-                                appComponent = appComponent,
-                                gameId = gameId,
-                                onBack = { navController.popBackStack() },
-                            )
-                        }
-                    }
-
-                    composable(
-                        route = TRICKS_GAME_ROUTE,
-                        arguments = listOf(
-                            navArgument(CONTACTS_GAME_ID_ARGUMENT) {
-                                type = NavType.StringType
-                            },
-                        ),
-                    ) { entry ->
-                        val gameId = entry.arguments?.read {
-                            getString(CONTACTS_GAME_ID_ARGUMENT)
-                        }
-                        if (gameId != null) {
-                            TricksOnlineGameScreen(
+                            OnlineGameScreen(
                                 appComponent = appComponent,
                                 gameId = gameId,
                                 onBack = { navController.popBackStack() },
@@ -228,46 +202,82 @@ fun App(
 }
 
 @Composable
-private fun TricksOnlineGameScreen(
+private fun OnlineGameScreen(
     appComponent: AppComponent,
     gameId: String,
     onBack: () -> Unit,
 ) {
-    var playerViewState by remember(gameId) { mutableStateOf<TricksPlayerViewState?>(null) }
+    var game by remember(gameId) { mutableStateOf<RunningGame?>(null) }
     var errorMessage by remember(gameId) { mutableStateOf<String?>(null) }
     var loadAttempt by remember(gameId) { mutableStateOf(0) }
 
     LaunchedEffect(gameId, loadAttempt) {
+        game = null
         errorMessage = null
-        appComponent.gamesClient.tricksPlayerViewState(gameId).fold(
-            onSuccess = { playerViewState = it },
-            onFailure = { errorMessage = it.message ?: "Could not load Tricks game" },
+        appComponent.gamesClient.runningGame(gameId).fold(
+            onSuccess = { game = it },
+            onFailure = { errorMessage = it.message ?: "Could not load game" },
         )
+    }
+
+    val loadedGame = game
+    when {
+        errorMessage != null -> Column {
+            TextButton(onClick = onBack) { Text(stringResource(Res.string.arena_back_to_games)) }
+            Text(errorMessage!!, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = { loadAttempt++ }) {
+                Text(stringResource(Res.string.arena_try_again))
+            }
+        }
+
+        loadedGame == null -> Column {
+            TextButton(onClick = onBack) { Text(stringResource(Res.string.arena_back_to_games)) }
+            CircularProgressIndicator(modifier = Modifier.padding(16.dp))
+        }
+
+        else -> when (loadedGame.type) {
+            GameTypes.CONTACTS -> ContactsGameScreen(appComponent, gameId, onBack)
+            GameTypes.TRICKS -> TricksOnlineGameScreen(appComponent, loadedGame, onBack)
+            else -> Column {
+                TextButton(onClick = onBack) { Text(stringResource(Res.string.arena_back_to_games)) }
+                Text("Unsupported game type: ${loadedGame.type}", modifier = Modifier.padding(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TricksOnlineGameScreen(
+    appComponent: AppComponent,
+    game: RunningGame,
+    onBack: () -> Unit,
+) {
+    val currentUser by appComponent.authManager.currentUser.collectAsState()
+    val gamePlayer = game.players.firstOrNull { it.uid == currentUser?.uid }
+    val tricksPlayer = gamePlayer?.let { player ->
+        player.playerId?.let { playerId -> TricksPlayer(TricksPlayerId(playerId), player.username) }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TextButton(onClick = onBack) { Text(stringResource(Res.string.arena_back_to_games)) }
-        val initialState = playerViewState
         when {
-            errorMessage != null -> {
-                Text(errorMessage!!, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { loadAttempt++ }) {
-                    Text(stringResource(Res.string.arena_try_again))
-                }
-            }
+            currentUser == null -> CircularProgressIndicator(modifier = Modifier.padding(16.dp))
+            tricksPlayer == null -> Text(
+                text = "Your player identity was not found in game metadata.",
+                modifier = Modifier.padding(16.dp),
+                color = MaterialTheme.colorScheme.error,
+            )
 
-            initialState == null -> CircularProgressIndicator(modifier = Modifier.padding(16.dp))
             else -> {
-                val facade = remember(gameId, initialState.myPlayer) {
+                val facade = remember(game.id, tricksPlayer) {
                     NetworkTricksGameFacade(
-                        player = initialState.myPlayer,
+                        player = tricksPlayer,
                         httpClient = appComponent.httpClient,
-                        gameId = gameId,
-                        onGameNotFound = { errorMessage = "Game not found" },
+                        gameId = game.id,
                         awaitLogin = appComponent.authManager::awaitLogin,
                     )
                 }
-                val playerViewModel: TricksPlayerViewModel = viewModel(key = gameId) {
+                val playerViewModel: TricksPlayerViewModel = viewModel(key = game.id) {
                     TricksPlayerViewModel(facade)
                 }
                 TricksPlayerScreen(viewModel = playerViewModel, modifier = Modifier.weight(1f))

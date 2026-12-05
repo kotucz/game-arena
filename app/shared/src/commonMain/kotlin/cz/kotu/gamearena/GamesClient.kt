@@ -1,6 +1,5 @@
 package cz.kotu.gamearena
 
-import cz.kotu.game.tricks.model.TricksPlayerViewState
 import cz.kotu.gamearena.model.AvailablePlayer
 import cz.kotu.gamearena.model.CreateGameRequest
 import cz.kotu.gamearena.model.GamePlayer
@@ -44,6 +43,14 @@ class GamesClient(private val httpClient: HttpClient) {
         response.body<List<RunningGame>>()
     }
 
+    suspend fun runningGame(gameId: String): Result<RunningGame> = runCatching {
+        val response = httpClient.get("/api/games/$gameId")
+        if (!response.status.isSuccess()) {
+            error(response.bodyAsText().ifBlank { "Could not load game" })
+        }
+        response.body<RunningGame>()
+    }
+
     /**
      * Streams the running-games list via Server-Sent Events.
      *
@@ -82,13 +89,5 @@ class GamesClient(private val httpClient: HttpClient) {
             error(response.bodyAsText().ifBlank { "Could not create game" })
         }
         response.body<RunningGame>()
-    }
-
-    suspend fun tricksPlayerViewState(gameId: String): Result<TricksPlayerViewState> = runCatching {
-        val response = httpClient.get("/api/games/$gameId")
-        if (!response.status.isSuccess()) {
-            error(response.bodyAsText().ifBlank { "Could not load Tricks game" })
-        }
-        response.body<TricksPlayerViewState>()
     }
 }

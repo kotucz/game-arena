@@ -17,15 +17,16 @@ plugin framework.
   - Tricks state and roster persistence through `StoredGame`, including manager
     startup restoration and persistence after accepted actions.
   - Authenticated game-ID-scoped details, SSE, and action routes, plus
-    `"tricks"` creation through `POST /api/games`. Details and events expose
-    only the requesting player's view state.
+    `"tricks"` creation through `POST /api/games`. Tricks events expose only
+    the requesting player's view state; the common game root returns metadata.
 - **Remaining:**
   - Multi-client transport and restart verification.
 - **Phase 4 progress (shared UI):** The lobby can create either Contacts or
-  Tricks with game-specific config payloads, and lobby selections route Tricks
-  games to the existing player screen backed by `NetworkTricksGameFacade`.
-  The local multiplayer screen remains available. Focused UI tests and manual
-  multi-client verification remain.
+  Tricks with game-specific config payloads. Both online games use
+  `game/{gameId}` navigation; the screen resolves common game metadata and
+  dispatches to the typed game screen. Tricks initial player state comes from
+  its SSE event stream rather than a duplicate view GET. The local multiplayer
+  screen remains available. Manual multi-client verification remains.
 - **Follow-up refactoring:** Extracting per-game server strategies/plugins out
   of `GamesManager` and `GameRoutes` is planned in
   `plans/server-game-plugins-plan.md` **after** online Tricks is complete. Until
@@ -122,10 +123,12 @@ players, and new trick-taking variants.
 
 - Do not repeat the game type in URLs for game-scoped operations: the game ID
   identifies the runtime, and the server can resolve its type. Use:
-  - `GET /api/games/{gameId}` for game details if the screen needs a separate
-    details request; return the appropriate game-specific DTO.
+  - `GET /api/games/{gameId}` for common, member-authorized game metadata
+    (`RunningGame`), allowing clients to resolve the type without game-specific
+    payloads at the root.
   - `GET /api/games/{gameId}/events` for the authenticated player's sanitized
-    view-state SSE stream.
+    view-state SSE stream. The initial event supplies the initial view; do not
+    add a duplicate Tricks view-state GET.
   - `POST /api/games/{gameId}/actions` for game-specific typed actions.
 - Keep each game's DTOs and facade methods typed. Resolve the game ID through
   typed `GamesManager` lookups and dispatch to the matching implementation;
@@ -135,7 +138,8 @@ players, and new trick-taking variants.
 - The existing Contacts paths (`/contacts`, `/contacts/events`, and
   `/contacts/actions`) remain compatible for now. Migrating Contacts to the
   shared game-scoped paths is a separate follow-up; avoid changing its current
-  routes as a side effect of adding Tricks.
+  routes as a side effect of adding Tricks. Its `/contacts` endpoint remains
+  game-specific details, distinct from the common game metadata resource.
 - Reuse the lobby `POST /api/games`, `/api/games`, and `/api/games/events`
   endpoints. Allow `"tricks"` creation, decode its config as
   `TricksGameConfig`, and map invalid config, unknown players, missing games,

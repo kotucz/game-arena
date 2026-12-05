@@ -6,6 +6,7 @@ import cz.kotu.gamearena.GamesManager
 import cz.kotu.gamearena.ManagedGame
 import cz.kotu.gamearena.RunningGamesResponseMapper
 import cz.kotu.gamearena.UnknownPlayerException
+import cz.kotu.gamearena.UserPrincipal
 import cz.kotu.gamearena.model.CreateGameRequest
 import cz.kotu.gamearena.model.GameTypes
 import cz.kotu.gamearena.model.RunningGame
@@ -13,6 +14,7 @@ import io.github.aakira.napier.Napier
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.authenticate
+import io.ktor.server.auth.principal
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.PathSegmentParameterRouteSelector
@@ -127,6 +129,23 @@ fun Route.gameRoutes(
             }
 
             resolveGameById(gamesManager) {
+                get {
+                    val game = call.resolvedManagedGame
+                    if (game == null) {
+                        call.respond(HttpStatusCode.NotFound, "Game not found")
+                    } else if (call.principal<UserPrincipal>()?.firebaseUid !in game.metadata.playerUids) {
+                        call.respond(HttpStatusCode.Forbidden, "User is not a player in this game")
+                    } else {
+                        call.respond(
+                            runningGamesResponseMapper.toResponse(
+                                game.metadata,
+                                game.status.first(),
+                                game.playerIdsByUid,
+                            ),
+                        )
+                    }
+                }
+
                 forGameType(GameTypes.CONTACTS) {
                     contactsGameRoutes(runningGamesResponseMapper)
                 }

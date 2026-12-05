@@ -23,11 +23,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.coroutines.flow.first
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -285,7 +285,7 @@ class ApplicationTest {
         assertEquals(
             storedBindings.associate {
                 it.jsonObject.getValue("firebaseUid").jsonPrimitive.content to
-                    it.jsonObject.getValue("playerId").jsonPrimitive.content
+                        it.jsonObject.getValue("playerId").jsonPrimitive.content
             },
             details.players.associate { it.uid to it.playerId.value },
         )
@@ -334,18 +334,22 @@ class ApplicationTest {
         val bobDetailsResponse = bobClient.get("/api/games/${createdGame.id}")
         assertEquals(HttpStatusCode.OK, aliceDetailsResponse.status)
         assertEquals(HttpStatusCode.OK, bobDetailsResponse.status)
-        val aliceView = Json.decodeFromString<TricksPlayerViewState>(aliceDetailsResponse.bodyAsText())
-        val bobView = Json.decodeFromString<TricksPlayerViewState>(bobDetailsResponse.bodyAsText())
+        assertEquals("tricks", Json.decodeFromString<RunningGame>(aliceDetailsResponse.bodyAsText()).type)
+        assertEquals("tricks", Json.decodeFromString<RunningGame>(bobDetailsResponse.bodyAsText()).type)
+
+        lateinit var aliceView: TricksPlayerViewState
+        aliceClient.sse("/api/games/${createdGame.id}/events") {
+            val event = incoming.first()
+            aliceView = Json.decodeFromString<TricksPlayerViewState>(requireNotNull(event.data))
+        }
+        lateinit var bobView: TricksPlayerViewState
+        bobClient.sse("/api/games/${createdGame.id}/events") {
+            val event = incoming.first()
+            bobView = Json.decodeFromString<TricksPlayerViewState>(requireNotNull(event.data))
+        }
         assertEquals("alice", aliceView.myPlayer.displayName)
         assertEquals("bob", bobView.myPlayer.displayName)
         assertTrue(aliceView.opponents.all { it.player.displayName != aliceView.myPlayer.displayName })
-
-        aliceClient.sse("/api/games/${createdGame.id}/events") {
-            val event = incoming.first()
-            val streamedView = Json.decodeFromString<TricksPlayerViewState>(requireNotNull(event.data))
-            assertEquals(aliceView.myPlayer, streamedView.myPlayer)
-            assertEquals(aliceView.myHand, streamedView.myHand)
-        }
 
         val forbiddenResponse = outsiderClient.get("/api/games/${createdGame.id}")
         assertEquals(HttpStatusCode.Forbidden, forbiddenResponse.status)
@@ -390,20 +394,22 @@ class ApplicationTest {
     }
 
     @Test
-    fun tricksGameRoutesReturnNotFoundForUnknownGame() = testApplication {
+    fun gameMetadataAndTricksRoutesReturnNotFoundForUnknownGame() = testApplication {
         val component = TestServerComponent::class.create()
         application { module(component) }
 
         val authClient = createAuthenticatedClient(component, "test-user")
-        val detailsResponse = authClient.get("/api/games/missing")
+        val metadataResponse = authClient.get("/api/games/missing")
         val eventsResponse = authClient.get("/api/games/missing/events")
+        val viewResponse = authClient.get("/api/games/missing/view")
         val actionsResponse = authClient.post("/api/games/missing/actions") {
             contentType(ContentType.Application.Json)
             setBody("{}")
         }
 
-        assertEquals(HttpStatusCode.NotFound, detailsResponse.status)
+        assertEquals(HttpStatusCode.NotFound, metadataResponse.status)
         assertEquals(HttpStatusCode.NotFound, eventsResponse.status)
+        assertEquals(HttpStatusCode.NotFound, viewResponse.status)
         assertEquals(HttpStatusCode.NotFound, actionsResponse.status)
     }
 
@@ -459,7 +465,18 @@ class ApplicationTest {
         assertEquals(HttpStatusCode.Created, tricksResponse.status)
         val tricksId = Json.decodeFromString<RunningGame>(tricksResponse.bodyAsText()).id
 
-        assertEquals(HttpStatusCode.NotFound, aliceClient.get("/api/games/$contactsId").status)
+        val contactsMetadataResponse = aliceClient.get("/api/games/$contactsId")
+        val tricksMetadataResponse = aliceClient.get("/api/games/$tricksId")
+        assertEquals(HttpStatusCode.OK, contactsMetadataResponse.status)
+        assertEquals(HttpStatusCode.OK, tricksMetadataResponse.status)
+        assertEquals("contacts", Json.decodeFromString<RunningGame>(contactsMetadataResponse.bodyAsText()).type)
+        assertEquals("tricks", Json.decodeFromString<RunningGame>(tricksMetadataResponse.bodyAsText()).type)
+        val contactsDetailsResponse = aliceClient.get("/api/games/$contactsId/contacts")
+        assertEquals(HttpStatusCode.OK, contactsDetailsResponse.status)
+        assertEquals(
+            contactsId,
+            Json.decodeFromString<ContactsGameDetails>(contactsDetailsResponse.bodyAsText()).gameId,
+        )
         assertEquals(HttpStatusCode.NotFound, aliceClient.get("/api/games/$contactsId/events").status)
         assertEquals(
             HttpStatusCode.NotFound,
@@ -470,6 +487,7 @@ class ApplicationTest {
         )
 
         assertEquals(HttpStatusCode.NotFound, aliceClient.get("/api/games/$tricksId/contacts").status)
+        assertEquals(HttpStatusCode.NotFound, aliceClient.get("/api/games/$tricksId/view").status)
         assertEquals(HttpStatusCode.NotFound, aliceClient.get("/api/games/$tricksId/logs").status)
     }
 }

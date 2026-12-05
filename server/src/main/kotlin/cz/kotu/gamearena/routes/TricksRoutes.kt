@@ -18,7 +18,6 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -33,11 +32,6 @@ private val ApplicationCall.tricksGame: ServerTricksGame
 
 @Suppress("BlockingMethodInNonBlockingContext")
 internal fun Route.tricksGameRoutes(gamesManager: GamesManager) {
-    get {
-        val facade = call.playerFacadeOrRespond(call.tricksGame) ?: return@get
-        call.respond(facade.viewState.first())
-    }
-
     get("/events") {
         val facade = call.playerFacadeOrRespond(call.tricksGame) ?: return@get
         call.respondTextWriter(contentType = ContentType.Text.EventStream) {
