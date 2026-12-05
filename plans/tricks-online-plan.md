@@ -20,17 +20,26 @@ plugin framework.
     `"tricks"` creation through `POST /api/games`. Tricks events expose only
     the requesting player's view state; the common game root returns metadata.
 - **Remaining:**
-  - Exercise a complete game end to end.
-- **Phase 4 progress (shared UI):** The lobby can create either Contacts or
+  - **Deferred verification:** Run the full server test suite and verify
+    restoration across a real server-process restart. Existing focused tests
+    cover complete online gameplay and manager-level persistence restoration.
+- **Verified in IntelliJ:** `ApplicationTest`, `GamesManagerTest`,
+  `TricksGamePersistenceTest`, and `ServerTricksGameFacadeTest` pass, including
+  authenticated complete-game play, simultaneous player streams, persistence,
+  and restoring a playable game.
+- **Done (Phase 4, shared UI):** The lobby can create either Contacts or
   Tricks with game-specific config payloads. Both online games use
   `game/{gameId}` navigation; the screen resolves common game metadata and
   dispatches to the typed game screen. Tricks initial player state comes from
   its SSE event stream rather than a duplicate view GET. The local multiplayer
-  screen remains available. The route integration test checks that both
+  screen remains available. Online Contacts and Tricks screens are in separate
+  files. The route integration test checks that both
   players with already-open SSE streams receive their own updated sanitized
   state after a successful action. A deterministic manager restoration test
   verifies persisted state and a legal post-restore action; full-game
-  end-to-end verification remains.
+  route verification now drives a reduced game through goal selection, card
+  plays, trick resolution, game over, persisted state, and final player-scoped
+  SSE views through `NetworkTricksGameFacade`.
 - **Follow-up refactoring:** Extracting per-game server strategies/plugins out
   of `GamesManager` and `GameRoutes` is planned in
   `plans/server-game-plugins-plan.md` **after** online Tricks is complete. Until
@@ -42,9 +51,10 @@ plugin framework.
   `TricksPlayerGameAdapter` already live in `core`.
 - `TricksPlayerViewState` is already player-scoped: it includes that player's
   hand and opponents' card counts rather than opponents' hands.
-- `GamesClient` and `GamesViewModel` already use the shared game creation
-  request and lobby stream, but `POST /api/games` and the client lobby UI
-  currently accept only `"contacts"`.
+- `GamesClient` and `GamesViewModel` use the shared game creation request and
+  lobby stream for both supported online game types.
+- The client routes online games by ID and uses the returned game type to
+  render the corresponding typed screen.
 - Contacts establishes the online pattern: a typed managed game, authenticated
   account-to-player lookup, a player facade, server-sent state events, and
   typed action requests.
@@ -209,12 +219,12 @@ players, and new trick-taking variants.
 
 ### Phase 5 — End-to-end verification
 
-- Exercise a complete game using at least two authenticated client sessions
+- [x] Exercise a complete game using at least two authenticated client sessions
   (goal selection when enabled, legal card plays, trick resolution, game over).
-- Restart the server and verify the persisted game restores with the same
-  roster, current phase, hands, and playable state.
-- Run the narrow core, server, and shared UI checks once implementation begins;
-  do not run Gradle without user authorization.
+- [ ] Restart the server process and verify the persisted game restores with
+  the same roster, current phase, hands, and playable state (deferred).
+- [ ] Run the full server test suite (deferred; do not run Gradle without user
+  authorization).
 
 ## Acceptance criteria
 

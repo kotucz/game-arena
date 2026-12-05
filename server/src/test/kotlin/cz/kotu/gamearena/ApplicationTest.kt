@@ -2,13 +2,18 @@ package cz.kotu.gamearena
 
 import cz.kotu.game.contacts.model.ContactsGameDetails
 import cz.kotu.game.contacts.model.ContactsGameState
+import cz.kotu.game.tricks.model.NetworkTricksGameFacade
 import cz.kotu.game.tricks.model.TricksGamePhase
+import cz.kotu.game.tricks.model.TricksGameState
 import cz.kotu.game.tricks.model.TricksNetworkAction
+import cz.kotu.game.tricks.model.TricksPlayer
+import cz.kotu.game.tricks.model.TricksPlayerId
 import cz.kotu.game.tricks.model.TricksPlayerViewState
 import cz.kotu.gamearena.model.RunningGame
 import cz.kotu.gamearena.model.RunningGameStatus
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.plugins.sse.SSE
 import io.ktor.client.plugins.sse.sse
@@ -21,12 +26,14 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -39,7 +46,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 class ApplicationTest {
@@ -70,6 +76,9 @@ class ApplicationTest {
         val token = "test-token-$firebaseUid"
         return createClient {
             install(SSE)
+            install(ContentNegotiation) {
+                json(Json { classDiscriminator = "type" })
+            }
             defaultRequest {
                 header(HttpHeaders.Authorization, "Bearer $token")
             }
@@ -423,6 +432,104 @@ class ApplicationTest {
                 bobStream.cancelAndJoin()
             }
         }
+    }
+
+    @Test
+    fun playsCompleteTricksGameThroughAuthenticatedRoutes() = testApplication {
+        val component = TestServerComponent::class.create()
+        application { module(component) }
+        ensureTestUser(component.database, "alice")
+        ensureTestUser(component.database, "bob")
+        val aliceClient = createAuthenticatedClient(component, "alice")
+        val bobClient = createAuthenticatedClient(component, "bob")
+
+        val createResponse = aliceClient.post("/api/games") {
+            contentType(ContentType.Application.Json)
+            setBody(
+                """{"type":"tricks","players":[{"uid":"uid-alice"},{"uid":"uid-bob"}],"config":"{\"maxRank\":1,\"includeTrumpSuit\":false}"}""",
+            )
+        }
+        assertEquals(HttpStatusCode.Created, createResponse.status, createResponse.bodyAsText())
+        val runningGame = Json.decodeFromString<RunningGame>(createResponse.bodyAsText())
+        val gameId = runningGame.id
+        val facadesByUid = runningGame.players.associate { player ->
+            val uid = requireNotNull(player.uid)
+            val playerId = requireNotNull(player.playerId)
+            val actionClient = when (uid) {
+                "uid-alice" -> aliceClient
+                "uid-bob" -> bobClient
+                else -> error("Unexpected player UID in game roster: $uid")
+            }
+            uid to NetworkTricksGameFacade(
+                player = TricksPlayer(TricksPlayerId(playerId), player.username),
+                httpClient = actionClient,
+                gameId = gameId,
+            )
+        }
+        var aliceView = facadesByUid.getValue("uid-alice").viewState.first()
+        var bobView = facadesByUid.getValue("uid-bob").viewState.first()
+        var resolvedTricks = maxOf(aliceView.completedTricks.size, bobView.completedTricks.size)
+        var goalSelections = 0
+        var cardPlays = 0
+        var actionCount = 0
+        var persistedStateJson = requireNotNull(component.database.gameDao().findById(gameId)).stateJson
+
+        while (aliceView.phase !is TricksGamePhase.GameOver) {
+            assertEquals(aliceView.phase, bobView.phase)
+            resolvedTricks = maxOf(
+                resolvedTricks,
+                aliceView.completedTricks.size,
+                bobView.completedTricks.size,
+            )
+
+            check(actionCount < 12) { "Small configured game exceeded the expected action count" }
+            val actionPlayerId = when (val phase = aliceView.phase) {
+                is TricksGamePhase.GoalSelection -> phase.activePlayer
+                is TricksGamePhase.PlayerTurn -> phase.activePlayer
+                is TricksGamePhase.GameOver -> error("Game is already over")
+            }
+            val (activeView, activeFacade) = when (actionPlayerId) {
+                aliceView.myPlayer.id -> aliceView to facadesByUid.getValue("uid-alice")
+                bobView.myPlayer.id -> bobView to facadesByUid.getValue("uid-bob")
+                else -> error("Active player has no client facade: ${actionPlayerId.value}")
+            }
+            val actionResult = when (activeView.phase) {
+                is TricksGamePhase.GoalSelection -> {
+                    goalSelections++
+                    activeFacade.chooseGoal(activeView.availableGoals.first())
+                }
+
+                is TricksGamePhase.PlayerTurn -> {
+                    cardPlays++
+                    activeFacade.playCard(activeView.legalPlays.first())
+                }
+
+                is TricksGamePhase.GameOver -> error("Game is already over")
+            }
+            assertTrue(actionResult.isSuccess, actionResult.exceptionOrNull()?.message)
+            actionCount++
+
+            val stored = requireNotNull(component.database.gameDao().findById(gameId))
+            assertNotEquals(persistedStateJson, stored.stateJson)
+            persistedStateJson = stored.stateJson
+            aliceView = facadesByUid.getValue("uid-alice").viewState.first()
+            bobView = facadesByUid.getValue("uid-bob").viewState.first()
+        }
+
+        assertTrue(actionCount > 0)
+        assertTrue(goalSelections > 0)
+        assertTrue(cardPlays > 0)
+        assertTrue(resolvedTricks > 0, "The game should resolve at least one trick")
+        assertTrue(bobView.phase is TricksGamePhase.GameOver)
+        assertEquals(0, aliceView.myHand.size)
+        assertEquals(0, bobView.myHand.size)
+        assertEquals(0, aliceView.opponents.single().cardCount)
+        assertEquals(0, bobView.opponents.single().cardCount)
+        assertTrue(aliceView.opponents.all { it.player.id != aliceView.myPlayer.id })
+        assertTrue(bobView.opponents.all { it.player.id != bobView.myPlayer.id })
+        val persistedFinalState = Json.decodeFromString<TricksGameState>(persistedStateJson)
+        assertTrue(persistedFinalState.phase is TricksGamePhase.GameOver)
+        assertTrue(persistedFinalState.hands.values.all { it.isEmpty() })
     }
 
     @Test
