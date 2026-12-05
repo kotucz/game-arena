@@ -7,13 +7,33 @@ plugin framework.
 
 ## Current state
 
+- **Done (Phase 1 & initial Phase 2):**
+  - `TricksNetworkAction` (`core/.../TricksNetworkProtocol.kt`) and
+    `NetworkTricksGameFacade` (`core/.../NetworkTricksGameFacade.kt`) with
+    common SSE retry/error handling (`GameSseErrorHandler`).
+  - `ServerTricksGame` and `ServerTricksGameFacade` in `server`, plus
+    `GamesManager.createTricksGame(...)` and `GamesManager.tricksGame(id)` with
+    Firebase UID-to-`TricksPlayerId` server bindings.
+- **Remaining:**
+  - `"tricks"` persistence and restoration (`StoredGame` / `restorePersistedGames()`).
+  - HTTP/SSE routes (`GET /api/games/{gameId}`, `/events`, `/actions`) and
+    accepting `"tricks"` in `POST /api/games`.
+  - Lobby creation/routing and online Tricks UI in `app/shared`, plus end-to-end
+    verification.
+- **Follow-up refactoring:** Extracting per-game server strategies/plugins out
+  of `GamesManager` and `GameRoutes` is planned in
+  `plans/server-game-plugins-plan.md` **after** online Tricks is complete. Until
+  then, keep new Tricks persistence helpers and HTTP routes in dedicated
+  Tricks-focused files (e.g., `TricksRoutes.kt`, persistence helpers next to
+  `ServerTricksGame.kt`) with minimal delegation in `GamesManager` and
+  `GameRoutes`.
 - Tricks rules, an in-memory `TricksGameFacadeImpl`, and
   `TricksPlayerGameAdapter` already live in `core`.
 - `TricksPlayerViewState` is already player-scoped: it includes that player's
   hand and opponents' card counts rather than opponents' hands.
 - `GamesClient` and `GamesViewModel` already use the shared game creation
-  request and lobby stream, but game creation and the server currently accept
-  only `"contacts"`.
+  request and lobby stream, but `POST /api/games` and the client lobby UI
+  currently accept only `"contacts"`.
 - Contacts establishes the online pattern: a typed managed game, authenticated
   account-to-player lookup, a player facade, server-sent state events, and
   typed action requests.

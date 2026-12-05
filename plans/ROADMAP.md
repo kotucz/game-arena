@@ -22,7 +22,7 @@
 - [x] **Server Application DI**: Implement structured dependency injection for Ktor server application.
 - [ ] **Generic Game Server Architecture**:
   - Game server should be generic; Contacts is only one of multiple planned games.
-  - Make server routes/paths and `GamesManager` generic across game types.
+  - Make server routes/paths and `GamesManager` generic across game types via per-game plugins (`plans/server-game-plugins-plan.md`), executed after `plans/tricks-online-plan.md` is complete.
 - [x] **HTTP/2 & HTTP/3 Configuration**: Configure HTTP/2 / HTTP/3 to maintain keep-alive sessions.
 - [x] **Server Error Handling & Resilience** ([Gemini Discussion Reference](https://gemini.google.com/app/8a545ac4292259a4)):
   - [x] Show errors in the app UI / debug log.
