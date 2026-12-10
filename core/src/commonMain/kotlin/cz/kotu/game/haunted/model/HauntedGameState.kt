@@ -239,9 +239,23 @@ data class HauntedGameState private constructor(
                 pieceSupplies = players.associateWith { PieceStrength.startingSupply() },
                 rooms = rooms,
                 hallways = HallwaySlot.all(),
-                roomCardsByRoom = rooms.zip(RoomCard.all().shuffled(random)).toMap(),
+                roomCardsByRoom = assignRoomCardsByRow(rooms, random),
                 revealedRoomCardsByPlayer = players.associateWith { emptyMap() },
             )
+        }
+
+        private fun assignRoomCardsByRow(rooms: List<GridCoord>, random: Random): Map<GridCoord, RoomCard> {
+            val roomsByRow = rooms.groupBy(GridCoord::row).entries.sortedBy { it.key }
+            val setsByRow = RoomCardSet.entries.shuffled(random)
+            val cardsBySet = RoomCard.all().groupBy(RoomCard::set)
+
+            require(roomsByRow.size == setsByRow.size) {
+                "There must be one room row for each room-card set."
+            }
+
+            return roomsByRow.zip(setsByRow).flatMap { (rowEntry, set) ->
+                rowEntry.value.zip(cardsBySet.getValue(set).shuffled(random))
+            }.toMap()
         }
     }
 }

@@ -191,6 +191,17 @@ class HauntedGameStateTest {
 
         assertEquals(firstGame, secondGame)
         assertEquals(GridCoord.all.size, firstGame.values.map(RoomCard::id).distinct().size)
+
+        val setsByRow = firstGame.entries.groupBy { it.key.row }.mapValues { (_, roomCards) ->
+            roomCards.map { it.value.set }.toSet()
+        }
+        assertEquals(GridCoord.GRID_SIZE, setsByRow.size)
+        assertEquals(setOf(1), setsByRow.values.map { it.size }.toSet())
+        assertEquals(RoomCardSet.entries.toSet(), setsByRow.values.map { it.single() }.toSet())
+        setsByRow.keys.forEach { row ->
+            val rowCards = firstGame.filterKeys { it.row == row }.values
+            assertEquals(RoomCardPointer.entries.toSet(), rowCards.map(RoomCard::pointer).toSet())
+        }
     }
 
     @Test
