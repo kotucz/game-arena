@@ -5,6 +5,7 @@ import cz.kotu.game.tricks.model.TricksGameState
 import cz.kotu.game.tricks.model.TricksPlayer
 import cz.kotu.gamearena.GameMetadata
 import cz.kotu.gamearena.StoredGame
+import cz.kotu.gamearena.model.FirebaseUid
 import cz.kotu.gamearena.model.GameTypes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -52,6 +53,6 @@ internal class TricksGamePersistence(
 
 @Serializable
 internal data class PersistedTricksPlayer(
-    val firebaseUid: String,
+    val firebaseUid: FirebaseUid,
     val player: TricksPlayer,
 )

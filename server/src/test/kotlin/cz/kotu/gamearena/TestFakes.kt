@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import cz.kotu.game.contacts.ai.ContactsAiStart
 import cz.kotu.game.contacts.ai.NoopContactsAiStart
+import cz.kotu.gamearena.model.FirebaseUid
 import me.tatarka.inject.annotations.Provides
 import java.io.File
 import java.nio.file.Files
@@ -30,7 +31,7 @@ class FakeTokenVerifier : TokenVerifier {
         // Bearer tokens must use token68 characters; a colon is not valid.
         if (idToken.startsWith("test-token-")) {
             val uid = idToken.removePrefix("test-token-")
-            return FirebaseUserClaims(uid = uid, email = "$uid@example.com", name = uid)
+            return FirebaseUserClaims(uid = FirebaseUid(uid), email = "$uid@example.com", name = uid)
         }
         return null
     }

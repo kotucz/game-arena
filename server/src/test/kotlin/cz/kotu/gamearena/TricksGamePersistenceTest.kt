@@ -3,6 +3,7 @@ package cz.kotu.gamearena
 import cz.kotu.game.tricks.model.TricksGameFacadeImpl
 import cz.kotu.game.tricks.model.TricksPlayer
 import cz.kotu.game.tricks.model.TricksPlayerId
+import cz.kotu.gamearena.model.FirebaseUid
 import cz.kotu.gamearena.tricks.ServerTricksGame
 import cz.kotu.gamearena.tricks.TricksGamePersistence
 import kotlinx.serialization.json.Json
@@ -21,14 +22,14 @@ class TricksGamePersistenceTest {
             metadata = GameMetadata(
                 id = "tricks-game",
                 type = "tricks",
-                playerUids = listOf("uid-alice", "uid-bob"),
+                playerUids = listOf(FirebaseUid("uid-alice"), FirebaseUid("uid-bob")),
                 createdAt = Instant.parse("2026-03-15T12:00:00Z"),
             ),
             gameFacade = TricksGameFacadeImpl(players.map(TricksPlayer::id)),
             players = players,
             playerIdsByFirebaseUid = mapOf(
-                "uid-alice" to players[0].id,
-                "uid-bob" to players[1].id,
+                FirebaseUid("uid-alice") to players[0].id,
+                FirebaseUid("uid-bob") to players[1].id,
             ),
         )
         val persistence = TricksGamePersistence(

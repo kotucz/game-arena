@@ -4,12 +4,13 @@ import com.google.auth.oauth2.GoogleCredentials
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
+import cz.kotu.gamearena.model.FirebaseUid
 import io.github.aakira.napier.Napier
 import java.io.File
 import java.io.FileInputStream
 
 data class FirebaseUserClaims(
-    val uid: String,
+    val uid: FirebaseUid,
     val email: String?,
     val name: String?,
     val picture: String? = null,
@@ -34,7 +35,7 @@ class FirebaseTokenVerifier(
         return runCatching {
             val token = firebaseAuth!!.verifyIdToken(idToken)
             FirebaseUserClaims(
-                uid = token.uid,
+                uid = FirebaseUid(token.uid),
                 email = token.email,
                 name = token.name,
                 picture = token.picture,

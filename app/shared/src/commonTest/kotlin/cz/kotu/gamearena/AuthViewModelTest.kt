@@ -1,5 +1,6 @@
 package cz.kotu.gamearena
 
+import cz.kotu.gamearena.model.FirebaseUid
 import cz.kotu.gamearena.model.LoggedUser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +35,8 @@ class AuthViewModelTest {
     }
 
     private class FakeAuthManager(
-        var firebaseResult: Result<LoggedUser> = Result.success(LoggedUser("uid-charlie", "charlie")),
+        var firebaseResult: Result<LoggedUser> =
+            Result.success(LoggedUser(FirebaseUid("uid-charlie"), "charlie")),
         var checkUserResult: Result<LoggedUser> = Result.failure(Exception("Not found")),
     ) : AuthManager(
         authClient = AuthClient(createAuthHttpClient("http://localhost", tokenProvider = null) {}),
@@ -86,7 +88,9 @@ class AuthViewModelTest {
 
     @Test
     fun completeOnboardingSuccessCallsOnAuthenticated() = runTest {
-        val authManager = FakeAuthManager(firebaseResult = Result.success(LoggedUser("uid-charlie", "charlie")))
+        val authManager = FakeAuthManager(
+            firebaseResult = Result.success(LoggedUser(FirebaseUid("uid-charlie"), "charlie")),
+        )
         val viewModel = AuthViewModel(authManager)
 
         viewModel.setOnboardingUserForTesting(OnboardingUser(idToken = "token-123", email = "charlie@example.com"))
@@ -105,7 +109,9 @@ class AuthViewModelTest {
 
     @Test
     fun completeOnboardingBlankUsernameShowsMessage() = runTest {
-        val authManager = FakeAuthManager(firebaseResult = Result.success(LoggedUser("uid-charlie", "charlie")))
+        val authManager = FakeAuthManager(
+            firebaseResult = Result.success(LoggedUser(FirebaseUid("uid-charlie"), "charlie")),
+        )
         val viewModel = AuthViewModel(authManager)
 
         viewModel.setOnboardingUserForTesting(OnboardingUser(idToken = "token-123", email = "charlie@example.com"))

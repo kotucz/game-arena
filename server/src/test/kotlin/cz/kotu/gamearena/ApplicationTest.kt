@@ -9,6 +9,7 @@ import cz.kotu.game.tricks.model.TricksNetworkAction
 import cz.kotu.game.tricks.model.TricksPlayer
 import cz.kotu.game.tricks.model.TricksPlayerId
 import cz.kotu.game.tricks.model.TricksPlayerViewState
+import cz.kotu.gamearena.model.FirebaseUid
 import cz.kotu.gamearena.model.RunningGame
 import cz.kotu.gamearena.model.RunningGameStatus
 import io.ktor.client.HttpClient
@@ -55,10 +56,10 @@ class ApplicationTest {
         username: String = "test-user",
         firebaseUid: String = "uid-$username",
     ) {
-        if (database.userDao().findByFirebaseUid(firebaseUid) == null) {
+        if (database.userDao().findByFirebaseUid(FirebaseUid(firebaseUid)) == null) {
             database.userDao().insert(
                 User(
-                    firebaseUid = firebaseUid,
+                    firebaseUid = FirebaseUid(firebaseUid),
                     username = username,
                     usernameLower = username.lowercase(),
                     email = "$username@example.com",
@@ -156,7 +157,7 @@ class ApplicationTest {
         val pictureUrl = "https://example.com/avatar.png"
         component.database.userDao().insert(
             User(
-                firebaseUid = "uid-avatar-user",
+                firebaseUid = FirebaseUid("uid-avatar-user"),
                 username = "avatar-user",
                 usernameLower = "avatar-user",
                 pictureUrl = pictureUrl,
@@ -180,7 +181,7 @@ class ApplicationTest {
             setClaims(
                 "test-token-$firebaseUid",
                 FirebaseUserClaims(
-                    uid = firebaseUid,
+                    uid = FirebaseUid(firebaseUid),
                     email = "test-user@example.com",
                     name = "test-user",
                     picture = pictureUrl,
@@ -191,7 +192,7 @@ class ApplicationTest {
         application { module(component) }
         component.database.userDao().insert(
             User(
-                firebaseUid = firebaseUid,
+                firebaseUid = FirebaseUid(firebaseUid),
                 username = "test-user",
                 usernameLower = "test-user",
                 pictureUrl = "https://example.com/old-avatar.png",
@@ -206,7 +207,7 @@ class ApplicationTest {
         val playersResponse = authClient.get("/api/players")
         assertEquals(HttpStatusCode.OK, playersResponse.status)
         assertTrue(playersResponse.bodyAsText().contains("\"pictureUrl\":\"$pictureUrl\""))
-        assertEquals(pictureUrl, component.database.userDao().findByFirebaseUid(firebaseUid)?.pictureUrl)
+        assertEquals(pictureUrl, component.database.userDao().findByFirebaseUid(FirebaseUid(firebaseUid))?.pictureUrl)
     }
 
     @Test
@@ -228,7 +229,7 @@ class ApplicationTest {
         ensureTestUser(component.database, "alice")
         ensureTestUser(component.database, "bob")
         val alicePictureUrl = "https://example.com/alice.png"
-        component.database.userDao().updatePictureUrl("uid-alice", alicePictureUrl)
+        component.database.userDao().updatePictureUrl(FirebaseUid("uid-alice"), alicePictureUrl)
 
         val response = authClient.post("/api/games") {
             contentType(ContentType.Application.Json)
@@ -245,7 +246,7 @@ class ApplicationTest {
             (createdGame.status as RunningGameStatus.ContactsPlayerTurn).playerId.value
         assertEquals(
             "uid-alice",
-            requireNotNull(createdGame.players.single { it.playerId == createdTurnPlayerId }.uid),
+            requireNotNull(createdGame.players.single { it.playerId == createdTurnPlayerId }.uid).value,
         )
         assertTrue(
             response.bodyAsText().contains(
@@ -285,7 +286,7 @@ class ApplicationTest {
             val playerId = binding.jsonObject.getValue("playerId").jsonPrimitive.content
             assertEquals(
                 playerId,
-                requireNotNull(runningGame.players.single { it.uid == uid }.playerId),
+                requireNotNull(runningGame.players.single { it.uid == FirebaseUid(uid) }.playerId),
             )
         }
 
@@ -303,7 +304,7 @@ class ApplicationTest {
                 it.jsonObject.getValue("firebaseUid").jsonPrimitive.content to
                         it.jsonObject.getValue("playerId").jsonPrimitive.content
             },
-            details.players.associate { it.uid to it.playerId.value },
+            details.players.associate { it.uid.value to it.playerId.value },
         )
     }
 
@@ -455,7 +456,7 @@ class ApplicationTest {
         val facadesByUid = runningGame.players.associate { player ->
             val uid = requireNotNull(player.uid)
             val playerId = requireNotNull(player.playerId)
-            val actionClient = when (uid) {
+            val actionClient = when (uid.value) {
                 "uid-alice" -> aliceClient
                 "uid-bob" -> bobClient
                 else -> error("Unexpected player UID in game roster: $uid")
@@ -466,8 +467,8 @@ class ApplicationTest {
                 gameId = gameId,
             )
         }
-        var aliceView = facadesByUid.getValue("uid-alice").viewState.first()
-        var bobView = facadesByUid.getValue("uid-bob").viewState.first()
+        var aliceView = facadesByUid.getValue(FirebaseUid("uid-alice")).viewState.first()
+        var bobView = facadesByUid.getValue(FirebaseUid("uid-bob")).viewState.first()
         var resolvedTricks = maxOf(aliceView.completedTricks.size, bobView.completedTricks.size)
         var goalSelections = 0
         var cardPlays = 0
@@ -489,8 +490,8 @@ class ApplicationTest {
                 is TricksGamePhase.GameOver -> error("Game is already over")
             }
             val (activeView, activeFacade) = when (actionPlayerId) {
-                aliceView.myPlayer.id -> aliceView to facadesByUid.getValue("uid-alice")
-                bobView.myPlayer.id -> bobView to facadesByUid.getValue("uid-bob")
+                aliceView.myPlayer.id -> aliceView to facadesByUid.getValue(FirebaseUid("uid-alice"))
+                bobView.myPlayer.id -> bobView to facadesByUid.getValue(FirebaseUid("uid-bob"))
                 else -> error("Active player has no client facade: ${actionPlayerId.value}")
             }
             val actionResult = when (activeView.phase) {
@@ -512,8 +513,8 @@ class ApplicationTest {
             val stored = requireNotNull(component.database.gameDao().findById(gameId))
             assertNotEquals(persistedStateJson, stored.stateJson)
             persistedStateJson = stored.stateJson
-            aliceView = facadesByUid.getValue("uid-alice").viewState.first()
-            bobView = facadesByUid.getValue("uid-bob").viewState.first()
+            aliceView = facadesByUid.getValue(FirebaseUid("uid-alice")).viewState.first()
+            bobView = facadesByUid.getValue(FirebaseUid("uid-bob")).viewState.first()
         }
 
         assertTrue(actionCount > 0)

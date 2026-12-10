@@ -16,6 +16,7 @@ import cz.kotu.gamearena.ServerGameContext
 import cz.kotu.gamearena.ServerGamePlugin
 import cz.kotu.gamearena.StoredGame
 import cz.kotu.gamearena.User
+import cz.kotu.gamearena.model.FirebaseUid
 import cz.kotu.gamearena.model.GameTypes
 import cz.kotu.gamearena.routes.contactsGameRoutes
 import io.github.aakira.napier.Napier
@@ -89,8 +90,8 @@ class ContactsServerGamePlugin(
         )
         check(
             playerBindings.map(ManagedContactsPlayer::playerId).toSet() ==
-                impl.gameState.value.players.toSet() &&
-                playerBindings.size == impl.gameState.value.players.size,
+                    impl.gameState.value.players.toSet() &&
+                    playerBindings.size == impl.gameState.value.players.size,
         ) {
             "Persisted Contacts player bindings do not match game ${metadata.id}"
         }
@@ -115,7 +116,7 @@ class ContactsServerGamePlugin(
     internal fun notificationRecipientUids(
         game: ContactsGame,
         phase: ContactsGameState.GamePhase,
-    ): List<String> {
+    ): List<FirebaseUid> {
         val recipientPlayers = when (phase) {
             is ContactsGameState.GamePhase.GameOver ->
                 return game.playerBindings.map(ManagedContactsPlayer::firebaseUid)
@@ -227,7 +228,7 @@ class ContactsServerGamePlugin(
 
     private fun validatePlayerBindings(bindings: List<ManagedContactsPlayer>) {
         require(bindings.isNotEmpty()) { "At least one Contacts player is required" }
-        require(bindings.all { it.firebaseUid.isNotBlank() }) { "Contacts player UIDs must not be blank" }
+        require(bindings.all { it.firebaseUid.value.isNotBlank() }) { "Contacts player UIDs must not be blank" }
         require(bindings.map(ManagedContactsPlayer::firebaseUid).distinct().size == bindings.size) {
             "Contacts player UIDs must be unique"
         }

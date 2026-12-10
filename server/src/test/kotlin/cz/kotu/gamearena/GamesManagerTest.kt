@@ -13,6 +13,7 @@ import cz.kotu.gamearena.contacts.ContactsGame
 import cz.kotu.gamearena.contacts.ContactsServerGamePlugin
 import cz.kotu.gamearena.contacts.ManagedContactsPlayer
 import cz.kotu.gamearena.contacts.contactsGame
+import cz.kotu.gamearena.model.FirebaseUid
 import cz.kotu.gamearena.model.GamePlayer
 import cz.kotu.gamearena.model.RunningGameStatus
 import cz.kotu.gamearena.tricks.PersistedTricksPlayer
@@ -39,6 +40,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class GamesManagerTest {
+    private fun uid(value: String) = FirebaseUid(value)
 
     private fun contactsManager(
         idGenerator: () -> String = { UUID.randomUUID().toString() },
@@ -47,13 +49,13 @@ class GamesManagerTest {
         gameDao: GameDao? = null,
     ): GamesManager {
         val userDao = mockk<UserDao> {
-            coEvery { findByFirebaseUid("uid-alice") } returns User(
-                firebaseUid = "uid-alice",
+            coEvery { findByFirebaseUid(uid("uid-alice")) } returns User(
+                firebaseUid = uid("uid-alice"),
                 username = "Alice",
                 usernameLower = "alice",
             )
-            coEvery { findByFirebaseUid("uid-bob") } returns User(
-                firebaseUid = "uid-bob",
+            coEvery { findByFirebaseUid(uid("uid-bob")) } returns User(
+                firebaseUid = uid("uid-bob"),
                 username = "Bob",
                 usernameLower = "bob",
             )
@@ -75,13 +77,13 @@ class GamesManagerTest {
         gameDao: GameDao? = null,
     ): GamesManager {
         val userDao = mockk<UserDao> {
-            coEvery { findByFirebaseUid("uid-alice") } returns User(
-                firebaseUid = "uid-alice",
+            coEvery { findByFirebaseUid(uid("uid-alice")) } returns User(
+                firebaseUid = uid("uid-alice"),
                 username = "Alice",
                 usernameLower = "alice",
             )
-            coEvery { findByFirebaseUid("uid-bob") } returns User(
-                firebaseUid = "uid-bob",
+            coEvery { findByFirebaseUid(uid("uid-bob")) } returns User(
+                firebaseUid = uid("uid-bob"),
                 username = "Bob",
                 usernameLower = "bob",
             )
@@ -101,15 +103,15 @@ class GamesManagerTest {
         config: ContactsBoardState.ContactsGameConfig = ContactsBoardState.ContactsGameConfig(),
     ): ContactsGame = manager.createGame(
         type = "contacts",
-        players = listOf(GamePlayer("uid-alice"), GamePlayer("uid-bob")),
+        players = listOf(GamePlayer(uid("uid-alice")), GamePlayer(uid("uid-bob"))),
         configJson = Json.encodeToString(config),
     ) as ContactsGame
 
     @Test
     fun createsGameThroughMatchingServerPlugin() = runBlocking {
         val userDao = mockk<UserDao> {
-            coEvery { findByFirebaseUid("uid-alice") } returns User(
-                firebaseUid = "uid-alice",
+            coEvery { findByFirebaseUid(uid("uid-alice")) } returns User(
+                firebaseUid = uid("uid-alice"),
                 username = "Alice",
                 usernameLower = "alice",
             )
@@ -145,18 +147,18 @@ class GamesManagerTest {
             plugins = setOf(plugin),
         )
 
-        val game = manager.createGame("test", listOf(GamePlayer("uid-alice")), "{}")
+        val game = manager.createGame("test", listOf(GamePlayer(uid("uid-alice"))), "{}")
 
         assertEquals("plugin-game", game.metadata.id)
         assertEquals("test", game.metadata.type)
-        assertEquals(listOf("uid-alice"), game.metadata.playerUids)
+        assertEquals(listOf(uid("uid-alice")), game.metadata.playerUids)
         assertSame(game, manager.game("plugin-game"))
         assertTrue(activated)
     }
 
     private val players = listOf(
-        ManagedContactsPlayer(ContactsBoardState.PlayerId("alice"), "uid-alice"),
-        ManagedContactsPlayer(ContactsBoardState.PlayerId("bob"), "uid-bob"),
+        ManagedContactsPlayer(ContactsBoardState.PlayerId("alice"), uid("uid-alice")),
+        ManagedContactsPlayer(ContactsBoardState.PlayerId("bob"), uid("uid-bob")),
     )
     private val playerUids = players.map(ManagedContactsPlayer::firebaseUid)
 
@@ -194,13 +196,13 @@ class GamesManagerTest {
     fun createsAndFindsTricksGameWithServerOnlyFirebaseBindings() = runBlocking {
         val playerIds = ArrayDeque(listOf("tricks-player-alice", "tricks-player-bob"))
         val userDao = mockk<UserDao> {
-            coEvery { findByFirebaseUid("uid-alice") } returns User(
-                firebaseUid = "uid-alice",
+            coEvery { findByFirebaseUid(uid("uid-alice")) } returns User(
+                firebaseUid = uid("uid-alice"),
                 username = "Alice",
                 usernameLower = "alice",
             )
-            coEvery { findByFirebaseUid("uid-bob") } returns User(
-                firebaseUid = "uid-bob",
+            coEvery { findByFirebaseUid(uid("uid-bob")) } returns User(
+                firebaseUid = uid("uid-bob"),
                 username = "Bob",
                 usernameLower = "bob",
             )
@@ -214,20 +216,20 @@ class GamesManagerTest {
 
         val game = manager.createGame(
             type = "tricks",
-            players = listOf(GamePlayer("uid-alice"), GamePlayer("uid-bob")),
+            players = listOf(GamePlayer(uid("uid-alice")), GamePlayer(uid("uid-bob"))),
             configJson = "{}",
         ) as ServerTricksGame
 
         assertEquals("tricks", game.metadata.type)
-        assertEquals(listOf("uid-alice", "uid-bob"), game.metadata.playerUids)
+        assertEquals(listOf(uid("uid-alice"), uid("uid-bob")), game.metadata.playerUids)
         assertEquals(
             mapOf(
-                "uid-alice" to "tricks-player-alice",
-                "uid-bob" to "tricks-player-bob",
+                uid("uid-alice") to "tricks-player-alice",
+                uid("uid-bob") to "tricks-player-bob",
             ),
             game.playerIdsByUid,
         )
-        assertTrue(game.playerIdsByUid.values.none { it in game.metadata.playerUids })
+        assertTrue(game.playerIdsByUid.values.none { uid(it) in game.metadata.playerUids })
         assertSame(game, manager.tricksGame(game.id))
         assertNull(manager.contactsGame(game.id))
         assertEquals("tricks", manager.runningGames().single().type)
@@ -251,7 +253,7 @@ class GamesManagerTest {
 
         val originalGame = originalManager.createGame(
             type = "tricks",
-            players = listOf(GamePlayer("uid-alice"), GamePlayer("uid-bob")),
+            players = listOf(GamePlayer(uid("uid-alice")), GamePlayer(uid("uid-bob"))),
             configJson = "{}",
         ) as ServerTricksGame
         val restoredManager = tricksManager(gameDao = gameDao)
@@ -287,8 +289,8 @@ class GamesManagerTest {
                 type = "tricks",
                 playersJson = Json.encodeToString<List<PersistedTricksPlayer>>(
                     listOf(
-                        PersistedTricksPlayer("uid-alice", players[0]),
-                        PersistedTricksPlayer("uid-bob", players[1]),
+                        PersistedTricksPlayer(uid("uid-alice"), players[0]),
+                        PersistedTricksPlayer(uid("uid-bob"), players[1]),
                     ),
                 ),
                 createdAtMillis = Instant.parse("2026-03-15T12:00:00Z").toEpochMilliseconds(),
@@ -308,7 +310,7 @@ class GamesManagerTest {
         managerBeforeRestart.restorePersistedGames()
         val gameBeforeRestart = requireNotNull(managerBeforeRestart.tricksGame("tricks-restart"))
         val firstPlayerId = (initialState.phase as TricksGamePhase.PlayerTurn).activePlayer
-        val firstPlayerUid = if (firstPlayerId == players[0].id) "uid-alice" else "uid-bob"
+        val firstPlayerUid = if (firstPlayerId == players[0].id) uid("uid-alice") else uid("uid-bob")
         val firstCard = initialState.hands.getValue(firstPlayerId).first()
         assertTrue(
             gameBeforeRestart.forFirebaseUid(firstPlayerUid)
@@ -331,7 +333,7 @@ class GamesManagerTest {
         assertEquals(persistedAfterAction.stateJson, Json.encodeToString(restoredGame.gameFacade.gameState.value))
 
         val nextPlayerId = (stateBeforeRestart.phase as TricksGamePhase.PlayerTurn).activePlayer
-        val nextPlayerUid = if (nextPlayerId == players[0].id) "uid-alice" else "uid-bob"
+        val nextPlayerUid = if (nextPlayerId == players[0].id) uid("uid-alice") else uid("uid-bob")
         val nextCard = TricksGameRules.legalPlays(stateBeforeRestart, nextPlayerId).first()
         assertTrue(
             restoredGame.forFirebaseUid(nextPlayerUid)
@@ -346,7 +348,7 @@ class GamesManagerTest {
         val manager = tricksManager()
 
         val error = assertFailsWith<InvalidGameConfigException> {
-            manager.createGame("tricks", listOf(GamePlayer("uid-alice")), "{}")
+            manager.createGame("tricks", listOf(GamePlayer(uid("uid-alice"))), "{}")
         }
 
         assertEquals("Tricks requires between 2 and 4 players", error.message)
@@ -360,7 +362,7 @@ class GamesManagerTest {
         val game = createContactsGame(manager)
 
         assertEquals(
-            listOf("uid-alice"),
+            listOf(uid("uid-alice")),
             plugin.notificationRecipientUids(
                 game,
                 ContactsGameState.GamePhase.StandardTurn(ContactsBoardState.PlayerId("alice")),
@@ -383,8 +385,8 @@ class GamesManagerTest {
             players = listOf(alice, bob),
         )
         val bindings = listOf(
-            ManagedContactsPlayer(bob, "uid-bob"),
-            ManagedContactsPlayer(alice, "uid-alice"),
+            ManagedContactsPlayer(bob, uid("uid-bob")),
+            ManagedContactsPlayer(alice, uid("uid-alice")),
         )
         val playersJson = Json.encodeToString(bindings)
         val record = StoredGame(
@@ -408,7 +410,7 @@ class GamesManagerTest {
         val restored = requireNotNull(manager.contactsGame("game-restore"))
         assertEquals(bindings.toSet(), restored.playerBindings.toSet())
         assertEquals(state.players, restored.contactsGameFacade.gameState.value.players)
-        assertEquals(listOf("uid-bob", "uid-alice"), restored.metadata.playerUids)
+        assertEquals(listOf(uid("uid-bob"), uid("uid-alice")), restored.metadata.playerUids)
     }
 
     @Test

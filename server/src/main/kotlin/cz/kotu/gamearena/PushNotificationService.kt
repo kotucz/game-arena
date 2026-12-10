@@ -8,20 +8,21 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingException
 import com.google.firebase.messaging.Message
 import com.google.firebase.messaging.Notification
+import cz.kotu.gamearena.model.FirebaseUid
 import io.github.aakira.napier.Napier
 import java.io.File
 import java.io.FileInputStream
 
 interface PushNotificationService {
     suspend fun sendToUser(
-        firebaseUid: String,
+        firebaseUid: FirebaseUid,
         title: String,
         body: String,
         data: Map<String, String> = emptyMap(),
     ): Int
 
     suspend fun sendToUsers(
-        firebaseUids: Collection<String>,
+        firebaseUids: Collection<FirebaseUid>,
         title: String,
         body: String,
         data: Map<String, String> = emptyMap(),
@@ -30,14 +31,14 @@ interface PushNotificationService {
 
 class NoopPushNotificationService : PushNotificationService {
     override suspend fun sendToUser(
-        firebaseUid: String,
+        firebaseUid: FirebaseUid,
         title: String,
         body: String,
         data: Map<String, String>,
     ): Int = 0
 
     override suspend fun sendToUsers(
-        firebaseUids: Collection<String>,
+        firebaseUids: Collection<FirebaseUid>,
         title: String,
         body: String,
         data: Map<String, String>,
@@ -62,19 +63,19 @@ class FirebaseAdminPushNotificationService(
     }.getOrNull()
 
     override suspend fun sendToUser(
-        firebaseUid: String,
+        firebaseUid: FirebaseUid,
         title: String,
         body: String,
         data: Map<String, String>,
     ): Int = sendToUsers(listOf(firebaseUid), title, body, data)
 
     override suspend fun sendToUsers(
-        firebaseUids: Collection<String>,
+        firebaseUids: Collection<FirebaseUid>,
         title: String,
         body: String,
         data: Map<String, String>,
     ): Int {
-        val uniqueFirebaseUids = firebaseUids.filter { it.isNotBlank() }.distinct()
+        val uniqueFirebaseUids = firebaseUids.filter { it.value.isNotBlank() }.distinct()
         if (uniqueFirebaseUids.isEmpty() || messaging == null) return 0
 
         val tokens = database.pushTokenDao().findByFirebaseUids(uniqueFirebaseUids)

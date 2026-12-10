@@ -1,5 +1,6 @@
 package cz.kotu.gamearena
 
+import cz.kotu.gamearena.model.FirebaseUid
 import cz.kotu.gamearena.model.RegisterUserRequest
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -27,7 +28,7 @@ class AuthIntegrationTest {
             setClaims(
                 "test-token-avatar",
                 FirebaseUserClaims(
-                    uid = "uid-avatar",
+                    uid = FirebaseUid("uid-avatar"),
                     email = "avatar@example.com",
                     name = "Avatar User",
                     picture = pictureUrl,
@@ -48,7 +49,10 @@ class AuthIntegrationTest {
         assertTrue(responseBody.contains("\"uid\":\"uid-avatar\""))
         assertTrue(responseBody.contains("\"username\":\"avatar\""))
         assertTrue(responseBody.contains("\"pictureUrl\":\"$pictureUrl\""))
-        assertEquals(pictureUrl, component.database.userDao().findByFirebaseUid("uid-avatar")?.pictureUrl)
+        assertEquals(
+            pictureUrl,
+            component.database.userDao().findByFirebaseUid(FirebaseUid("uid-avatar"))?.pictureUrl,
+        )
     }
 
     @Test
@@ -102,7 +106,12 @@ class AuthIntegrationTest {
         val validRegistration = client.post("/api/auth/register") {
             header(HttpHeaders.Authorization, "Bearer test-token-uid-alice")
             contentType(ContentType.Application.Json)
-            setBody(Json.encodeToString(RegisterUserRequest.serializer(), RegisterUserRequest(username = "alice", email = "alice@example.com")))
+            setBody(
+                Json.encodeToString(
+                    RegisterUserRequest.serializer(),
+                    RegisterUserRequest(username = "alice", email = "alice@example.com"),
+                ),
+            )
         }
         assertEquals(HttpStatusCode.Created, validRegistration.status)
 
@@ -144,7 +153,7 @@ class AuthIntegrationTest {
         val username = "testuser_${System.currentTimeMillis()}"
         val firebaseUid = "uid_$username"
         val user = User(
-            firebaseUid = firebaseUid,
+            firebaseUid = FirebaseUid(firebaseUid),
             username = username,
             usernameLower = username.lowercase(),
             email = "$username@example.com",

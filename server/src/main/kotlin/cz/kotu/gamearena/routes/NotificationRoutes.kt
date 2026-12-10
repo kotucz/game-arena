@@ -28,7 +28,10 @@ fun Route.notificationRoutes(database: AppDatabase) {
                 }
                 val body = call.receive<RegisterTokenRequest>()
                 if (body.service !in knownServices) {
-                    call.respond(HttpStatusCode.BadRequest, "Unknown service '${body.service}'. Expected one of: $knownServices")
+                    call.respond(
+                        HttpStatusCode.BadRequest,
+                        "Unknown service '${body.service}'. Expected one of: $knownServices",
+                    )
                     return@put
                 }
                 database.pushTokenDao().upsert(
@@ -38,7 +41,7 @@ fun Route.notificationRoutes(database: AppDatabase) {
                         service = body.service,
                         token = body.token,
                         updatedAtMillis = System.currentTimeMillis(),
-                    )
+                    ),
                 )
                 call.respond(HttpStatusCode.NoContent)
             }

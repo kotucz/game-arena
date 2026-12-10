@@ -1,5 +1,6 @@
 package cz.kotu.gamearena
 
+import cz.kotu.gamearena.model.FirebaseUid
 import io.ktor.server.routing.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.json.Json
@@ -26,7 +27,8 @@ interface ServerGamePlugin {
     fun Route.registerGameRoutes(
         gamesManager: GamesManager,
         mapper: RunningGamesResponseMapper,
-    ) {}
+    ) {
+    }
 }
 
 interface ServerGameContext {
@@ -34,7 +36,7 @@ interface ServerGameContext {
     val json: Json
     val clock: () -> Instant
 
-    fun newMetadata(type: String, playerUids: List<String>): GameMetadata
+    fun newMetadata(type: String, playerUids: List<FirebaseUid>): GameMetadata
     fun nextPlayerId(): String
     suspend fun persist(record: StoredGame)
 }

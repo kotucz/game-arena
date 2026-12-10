@@ -43,7 +43,7 @@ class TricksServerGamePlugin : ServerGamePlugin {
                 "Tricks requires between $MIN_TRICKS_PLAYERS and $MAX_TRICKS_PLAYERS players",
             )
         }
-        if (players.any { it.firebaseUid.isBlank() || it.username.isBlank() }) {
+        if (players.any { it.firebaseUid.value.isBlank() || it.username.isBlank() }) {
             throw InvalidGameConfigException("Tricks players must have non-blank UIDs and usernames")
         }
         if (players.map(User::firebaseUid).distinct().size != players.size) {

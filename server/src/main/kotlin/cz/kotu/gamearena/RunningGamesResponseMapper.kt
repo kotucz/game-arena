@@ -4,6 +4,7 @@ import cz.kotu.game.contacts.model.ContactsGameDetails
 import cz.kotu.game.contacts.model.ContactsGamePlayer
 import cz.kotu.gamearena.contacts.ContactsGame
 import cz.kotu.gamearena.contacts.ManagedContactsPlayer
+import cz.kotu.gamearena.model.FirebaseUid
 import cz.kotu.gamearena.model.RunningGame
 import cz.kotu.gamearena.model.RunningGamePlayer
 import cz.kotu.gamearena.model.RunningGameStatus
@@ -17,7 +18,7 @@ class RunningGamesResponseMapper(
     suspend fun toResponse(
         metadata: GameMetadata,
         status: RunningGameStatus,
-        playerIdsByUid: Map<String, String> = emptyMap(),
+        playerIdsByUid: Map<FirebaseUid, String> = emptyMap(),
     ): RunningGame = toResponse(metadata.toRunningGameInfo(status, playerIdsByUid))
 
     suspend fun toContactsGameDetails(game: ContactsGame): ContactsGameDetails {
@@ -50,7 +51,7 @@ class RunningGamesResponseMapper(
                     RunningGamePlayer(
                         playerId = game.playerIdsByUid[uid],
                         uid = uid,
-                        username = user?.username ?: uid,
+                        username = user?.username ?: uid.value,
                         pictureUrl = user?.pictureUrl,
                     )
                 },
@@ -60,7 +61,7 @@ class RunningGamesResponseMapper(
         }
     }
 
-    private suspend fun usersByUid(playerUids: List<String>): Map<String, User> {
+    private suspend fun usersByUid(playerUids: List<FirebaseUid>): Map<FirebaseUid, User> {
         val distinctUids = playerUids.distinct()
         if (distinctUids.isEmpty()) return emptyMap()
         return userDao.findByFirebaseUids(distinctUids).associateBy { it.firebaseUid }
@@ -68,7 +69,7 @@ class RunningGamesResponseMapper(
 
     private fun GameMetadata.toRunningGameInfo(
         status: RunningGameStatus,
-        playerIdsByUid: Map<String, String>,
+        playerIdsByUid: Map<FirebaseUid, String>,
     ) = RunningGameInfo(
         id = id,
         type = type,

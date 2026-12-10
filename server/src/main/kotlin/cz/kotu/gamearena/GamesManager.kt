@@ -1,5 +1,6 @@
 package cz.kotu.gamearena
 
+import cz.kotu.gamearena.model.FirebaseUid
 import cz.kotu.gamearena.model.GamePlayer
 import cz.kotu.gamearena.model.RunningGameStatus
 import io.github.aakira.napier.Napier
@@ -43,7 +44,7 @@ class GamesManager(
         override val json: Json = this@GamesManager.json
         override val clock: () -> Instant = this@GamesManager.clock
 
-        override fun newMetadata(type: String, playerUids: List<String>): GameMetadata =
+        override fun newMetadata(type: String, playerUids: List<FirebaseUid>): GameMetadata =
             this@GamesManager.newMetadata(type, playerUids)
 
         override fun nextPlayerId(): String = playerIdGenerator()
@@ -160,7 +161,7 @@ class GamesManager(
         status = status,
     )
 
-    private fun newMetadata(type: String, playerUids: List<String>): GameMetadata {
+    private fun newMetadata(type: String, playerUids: List<FirebaseUid>): GameMetadata {
         var id: String
         do {
             id = idGenerator()
@@ -174,15 +175,15 @@ class GamesManager(
 data class GameMetadata(
     val id: String,
     val type: String,
-    val playerUids: List<String>,
+    val playerUids: List<FirebaseUid>,
     val createdAt: Instant,
 )
 
 interface ManagedGame {
     val metadata: GameMetadata
     val status: Flow<RunningGameStatus>
-    val playerIdsByUid: Map<String, String>
+    val playerIdsByUid: Map<FirebaseUid, String>
         get() = emptyMap()
 }
 
-class UnknownPlayerException(uid: String) : Exception("Unknown player uid: $uid")
+class UnknownPlayerException(uid: FirebaseUid) : Exception("Unknown player uid: $uid")

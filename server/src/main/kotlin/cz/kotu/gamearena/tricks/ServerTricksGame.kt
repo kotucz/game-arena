@@ -6,6 +6,7 @@ import cz.kotu.game.tricks.model.TricksPlayerGameAdapter
 import cz.kotu.game.tricks.model.TricksPlayerId
 import cz.kotu.gamearena.GameMetadata
 import cz.kotu.gamearena.ManagedGame
+import cz.kotu.gamearena.model.FirebaseUid
 import cz.kotu.gamearena.model.RunningGameStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -14,7 +15,7 @@ class ServerTricksGame(
     override val metadata: GameMetadata,
     internal val gameFacade: TricksGameFacade,
     players: List<TricksPlayer>,
-    playerIdsByFirebaseUid: Map<String, TricksPlayerId>,
+    playerIdsByFirebaseUid: Map<FirebaseUid, TricksPlayerId>,
 ) : ManagedGame {
     val id: String get() = metadata.id
 
@@ -24,7 +25,7 @@ class ServerTricksGame(
 
     override val status: Flow<RunningGameStatus> = flowOf(RunningGameStatus.Unknown)
 
-    override val playerIdsByUid: Map<String, String>
+    override val playerIdsByUid: Map<FirebaseUid, String>
         get() = playerIdsByFirebaseUid.mapValues { (_, playerId) -> playerId.value }
 
     init {
@@ -33,7 +34,7 @@ class ServerTricksGame(
         require(playersById.keys == gameFacade.gameState.value.players.toSet()) {
             "Tricks player roster must match the game state"
         }
-        require(playerIdsByFirebaseUid.keys.all(String::isNotBlank)) {
+        require(playerIdsByFirebaseUid.keys.all { it.value.isNotBlank() }) {
             "Firebase UIDs must not be blank"
         }
         require(playerIdsByFirebaseUid.values.all { it in playersById }) {
@@ -44,7 +45,7 @@ class ServerTricksGame(
         }
     }
 
-    fun forFirebaseUid(firebaseUid: String): ServerTricksGameFacade {
+    fun forFirebaseUid(firebaseUid: FirebaseUid): ServerTricksGameFacade {
         val playerId = playerIdsByFirebaseUid[firebaseUid]
             ?: throw UnknownTricksGamePlayerException(firebaseUid)
         val player = playersById.getValue(playerId)
@@ -66,5 +67,5 @@ class ServerTricksGame(
         }
 }
 
-class UnknownTricksGamePlayerException(firebaseUid: String) :
+class UnknownTricksGamePlayerException(firebaseUid: FirebaseUid) :
     Exception("User is not a player in this Tricks game: $firebaseUid")

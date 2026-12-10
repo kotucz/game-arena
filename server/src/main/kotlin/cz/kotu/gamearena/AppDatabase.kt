@@ -10,8 +10,10 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import cz.kotu.gamearena.model.FirebaseUid
 import io.github.aakira.napier.Napier
 import java.io.File
 
@@ -45,7 +47,7 @@ interface GameDao {
 data class PushToken(
     /** Opaque client-generated ID (e.g. UUID) so clients can refresh or remove their own row. */
     @PrimaryKey val tokenId: String,
-    val firebaseUid: String,
+    val firebaseUid: FirebaseUid,
     /** Stable service discriminator: "fcm" | "webpush" */
     val service: String,
     val token: String,
@@ -59,16 +61,17 @@ interface PushTokenDao {
 
     /** Remove a specific token. Scoped to Firebase UID so a user cannot remove another user's token. */
     @Query("DELETE FROM push_tokens WHERE tokenId = :tokenId AND firebaseUid = :firebaseUid")
-    suspend fun delete(tokenId: String, firebaseUid: String)
+    suspend fun delete(tokenId: String, firebaseUid: FirebaseUid)
 
     @Query("SELECT * FROM push_tokens WHERE firebaseUid = :firebaseUid")
-    suspend fun findByFirebaseUid(firebaseUid: String): List<PushToken>
+    suspend fun findByFirebaseUid(firebaseUid: FirebaseUid): List<PushToken>
 
     @Query("SELECT * FROM push_tokens WHERE firebaseUid IN (:firebaseUids)")
-    suspend fun findByFirebaseUids(firebaseUids: List<String>): List<PushToken>
+    suspend fun findByFirebaseUids(firebaseUids: List<FirebaseUid>): List<PushToken>
 }
 
 @Database(entities = [User::class, StoredGame::class, PushToken::class], version = 9, exportSchema = false)
+@TypeConverters(FirebaseUidTypeConverter::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun gameDao(): GameDao

@@ -13,7 +13,7 @@ object GameTypes {
 
 /** JSON DTOs shared by clients and the game server. */
 @Serializable
-data class GamePlayer(val uid: String)
+data class GamePlayer(val uid: FirebaseUid)
 
 @Serializable
 data class CreateGameRequest(
@@ -49,7 +49,7 @@ sealed class RunningGameStatus {
 @Serializable
 data class RunningGamePlayer(
     val playerId: String? = null,
-    val uid: String? = null,
+    val uid: FirebaseUid? = null,
     val username: String,
     val pictureUrl: String? = null,
 )
@@ -70,14 +70,14 @@ data class RegisterUserRequest(
 
 @Serializable
 data class AvailablePlayer(
-    val uid: String,
+    val uid: FirebaseUid,
     val username: String,
     val pictureUrl: String? = null,
 )
 
 @Serializable
 data class LoggedUser(
-    val uid: String,
+    val uid: FirebaseUid,
     val username: String,
     val pictureUrl: String? = null,
 )

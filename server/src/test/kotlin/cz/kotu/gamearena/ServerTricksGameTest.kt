@@ -9,6 +9,7 @@ import cz.kotu.game.tricks.model.TricksGameState
 import cz.kotu.game.tricks.model.TricksNetworkAction
 import cz.kotu.game.tricks.model.TricksPlayer
 import cz.kotu.game.tricks.model.TricksPlayerId
+import cz.kotu.gamearena.model.FirebaseUid
 import cz.kotu.gamearena.tricks.ServerTricksGame
 import cz.kotu.gamearena.tricks.UnknownTricksGamePlayerException
 import kotlinx.coroutines.test.runTest
@@ -36,12 +37,12 @@ class ServerTricksGameTest {
             gameFacade = gameFacade,
             players = listOf(alice, bob),
             playerIdsByFirebaseUid = mapOf(
-                "uid-alice" to alice.id,
-                "uid-bob" to bob.id,
+                FirebaseUid("uid-alice") to alice.id,
+                FirebaseUid("uid-bob") to bob.id,
             ),
         )
 
-        val playerFacade = game.forFirebaseUid("uid-alice")
+        val playerFacade = game.forFirebaseUid(FirebaseUid("uid-alice"))
         playerFacade.handleAction(
             TricksNetworkAction.PlayCard(aliceCard),
         )
@@ -63,20 +64,20 @@ class ServerTricksGameTest {
             gameFacade = gameFacade,
             players = listOf(alice, bob),
             playerIdsByFirebaseUid = mapOf(
-                "uid-alice" to alice.id,
-                "uid-bob" to bob.id,
+                FirebaseUid("uid-alice") to alice.id,
+                FirebaseUid("uid-bob") to bob.id,
             ),
         )
 
         assertFailsWith<UnknownTricksGamePlayerException> {
-            game.forFirebaseUid("uid-outsider")
+            game.forFirebaseUid(FirebaseUid("uid-outsider"))
         }
     }
 
     private val tricksMetadata = GameMetadata(
         id = "tricks-1",
         type = "tricks",
-        playerUids = listOf("uid-alice", "uid-bob"),
+        playerUids = listOf(FirebaseUid("uid-alice"), FirebaseUid("uid-bob")),
         createdAt = Instant.parse("2026-12-05T00:00:00Z"),
     )
 }

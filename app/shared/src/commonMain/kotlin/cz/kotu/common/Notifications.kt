@@ -96,7 +96,7 @@ class Notifications @Inject constructor(
             .distinctUntilChanged()
             .onEach { (uid, token, isGranted) ->
                 Napier.d { "push token check: $uid $isGranted ${token != null}" }
-                if (!uid.isNullOrBlank() && !token.isNullOrBlank() && isGranted) {
+                if (uid != null && !token.isNullOrBlank() && isGranted) {
                     // All conditions met: sync token to server
                     try {
                         val clientTokenId = pushTokenIdStore.getOrCreate()

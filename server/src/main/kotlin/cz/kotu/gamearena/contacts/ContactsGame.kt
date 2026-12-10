@@ -9,6 +9,7 @@ import cz.kotu.game.contacts.model.ContactsPlayerGameAdapter
 import cz.kotu.gamearena.GameMetadata
 import cz.kotu.gamearena.GamesManager
 import cz.kotu.gamearena.ManagedGame
+import cz.kotu.gamearena.model.FirebaseUid
 import cz.kotu.gamearena.model.RunningGameStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -21,7 +22,7 @@ data class ContactsGame(
     val messageSender: ((ContactsBoardState.PlayerId, String) -> Unit)? = null,
     val aiRunners: MutableMap<String, AiPlayerRunner> = mutableMapOf(),
 ) : ManagedGame {
-    override val playerIdsByUid: Map<String, String>
+    override val playerIdsByUid: Map<FirebaseUid, String>
         get() = playerBindings.associate { it.firebaseUid to it.playerId.value }
 
     override val status: Flow<RunningGameStatus> = contactsGameFacade.gameState.map { state ->
@@ -41,7 +42,7 @@ data class ContactsGame(
         return true
     }
 
-    fun forUser(firebaseUid: String): ServerContactsGameFacade {
+    fun forUser(firebaseUid: FirebaseUid): ServerContactsGameFacade {
         val player = playerBindings
             .firstOrNull { it.firebaseUid == firebaseUid }
             ?: throw UnknownGamePlayerException(firebaseUid)
@@ -63,10 +64,10 @@ data class ContactsGame(
 @Serializable
 data class ManagedContactsPlayer(
     val playerId: ContactsBoardState.PlayerId,
-    val firebaseUid: String,
+    val firebaseUid: FirebaseUid,
     val isAi: Boolean = false,
 )
 
-class UnknownGamePlayerException(uid: String) : Exception("User is not a player in this game: $uid")
+class UnknownGamePlayerException(uid: FirebaseUid) : Exception("User is not a player in this game: $uid")
 
 fun GamesManager.contactsGame(id: String): ContactsGame? = game(id) as? ContactsGame
