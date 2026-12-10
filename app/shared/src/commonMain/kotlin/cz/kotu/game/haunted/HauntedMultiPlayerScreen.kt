@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.PieceStrength
 import cz.kotu.gamearena.AppComponent
@@ -32,6 +33,8 @@ import gamearena.app.shared.generated.resources.arena_one_at_a_time
 import gamearena.app.shared.generated.resources.arena_player_screen_layout
 import gamearena.app.shared.generated.resources.arena_side_by_side
 import gamearena.app.shared.generated.resources.haunted_gameplay_placeholder
+import gamearena.app.shared.generated.resources.haunted_inspection_prompt
+import gamearena.app.shared.generated.resources.haunted_inspection_waiting
 import gamearena.app.shared.generated.resources.haunted_local_title
 import gamearena.app.shared.generated.resources.haunted_new_game
 import gamearena.app.shared.generated.resources.haunted_piece_supply
@@ -119,6 +122,7 @@ fun HauntedMultiPlayerScreen(
                     onPlacePiece = { hallwayId ->
                         viewModel.placePiece(player.id, hallwayId)
                     },
+                    onInspectRoom = { room -> viewModel.inspectRoom(player.id, room) },
                 )
             }
         } else {
@@ -140,6 +144,7 @@ fun HauntedMultiPlayerScreen(
                     selectedPlayer,
                     game.state,
                     onPlacePiece = { hallwayId -> viewModel.placePiece(selectedPlayer.id, hallwayId) },
+                    onInspectRoom = { room -> viewModel.inspectRoom(selectedPlayer.id, room) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -152,6 +157,7 @@ private fun HauntedPlayerPanel(
     player: HauntedLocalPlayer,
     gameState: HauntedGameState,
     onPlacePiece: (String) -> Unit,
+    onInspectRoom: (GridCoord) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pieceSupply = gameState.pieceSupplies.getValue(player.id)
@@ -185,11 +191,18 @@ private fun HauntedPlayerPanel(
                     gameState = gameState,
                     playerId = player.id,
                     onPlacePiece = onPlacePiece,
+                    onInspectRoom = onInspectRoom,
                     modifier = Modifier.size(boardSize).align(Alignment.Center),
                 )
             }
             Text(
-                text = stringResource(Res.string.haunted_gameplay_placeholder),
+                text = stringResource(
+                    when {
+                        gameState.pendingRoomInspection?.playerId == player.id -> Res.string.haunted_inspection_prompt
+                        gameState.pendingRoomInspection != null -> Res.string.haunted_inspection_waiting
+                        else -> Res.string.haunted_gameplay_placeholder
+                    },
+                ),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }

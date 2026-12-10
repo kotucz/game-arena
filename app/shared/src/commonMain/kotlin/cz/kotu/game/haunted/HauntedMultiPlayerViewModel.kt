@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerId
 import me.tatarka.inject.annotations.Inject
@@ -43,6 +44,10 @@ class HauntedMultiPlayerViewModel : ViewModel() {
 
     fun placePiece(playerId: HauntedPlayerId, hallwayId: String) {
         game = game.copy(state = game.state.placePiece(playerId, hallwayId))
+    }
+
+    fun inspectRoom(playerId: HauntedPlayerId, room: GridCoord) {
+        game = game.copy(state = game.state.inspectRoom(playerId, room))
     }
 
     fun updateLayout(show: Boolean) {

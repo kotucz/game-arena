@@ -3,6 +3,7 @@ package cz.kotu.game.haunted
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,8 +24,11 @@ import cz.kotu.game.haunted.model.HallwayOrientation
 import cz.kotu.game.haunted.model.HallwaySlot
 import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerId
+import cz.kotu.game.haunted.model.RoomCard
 import gamearena.app.shared.generated.resources.Res
+import gamearena.app.shared.generated.resources.haunted_inspect_room
 import gamearena.app.shared.generated.resources.haunted_place_piece
+import gamearena.app.shared.generated.resources.haunted_room_card
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -32,12 +36,20 @@ internal fun HauntedBoard(
     gameState: HauntedGameState,
     playerId: HauntedPlayerId,
     onPlacePiece: (String) -> Unit,
+    onInspectRoom: (GridCoord) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val corridorColor = MaterialTheme.colorScheme.tertiaryContainer
     val rooms = gameState.rooms.associateBy { it.row to it.col }
     val hallways = gameState.hallways.associateBy { Triple(it.orientation, it.row, it.col) }
     val hasPieces = gameState.pieceSupplies[playerId].orEmpty().isNotEmpty()
+    val pendingInspection = gameState.pendingRoomInspection
+    val inspectableRooms = pendingInspection
+        ?.takeIf { it.playerId == playerId }
+        ?.let { pending -> gameState.hallways.first { it.id == pending.hallwayId }.adjacentRooms.toList().toSet() }
+        .orEmpty()
+    val inspectRoomLabel = stringResource(Res.string.haunted_inspect_room)
+    val placePieceEnabled = hasPieces && pendingInspection == null
     val placePieceLabel = stringResource(Res.string.haunted_place_piece)
 
     Column(modifier = modifier) {
@@ -45,7 +57,14 @@ internal fun HauntedBoard(
             Row(modifier = Modifier.weight(1f)) {
                 for (col in 0 until GridCoord.GRID_SIZE) {
                     val room = rooms.getValue(row to col)
-                    HauntedRoom(room, Modifier.weight(1f).fillMaxHeight())
+                    HauntedRoom(
+                        room = room,
+                        roomCard = gameState.revealedRoomCard(playerId, room),
+                        canInspect = room in inspectableRooms,
+                        inspectRoomLabel = inspectRoomLabel,
+                        onInspectRoom = { onInspectRoom(room) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
                     if (col < GridCoord.GRID_SIZE - 1) {
                         val hallway = hallways.getValue(Triple(HallwayOrientation.VERTICAL, row, col))
                         val color = when {
@@ -57,7 +76,7 @@ internal fun HauntedBoard(
                             hallway = hallway,
                             color = color,
                             pieceColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            canPlacePiece = hasPieces && !hallway.isBlocked,
+                            canPlacePiece = placePieceEnabled && !hallway.isBlocked,
                             placePieceLabel = placePieceLabel,
                             onClick = { onPlacePiece(hallway.id) },
                             modifier = Modifier.weight(CORRIDOR_WEIGHT).fillMaxHeight(),
@@ -78,7 +97,7 @@ internal fun HauntedBoard(
                             hallway = hallway,
                             color = color,
                             pieceColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            canPlacePiece = hasPieces && !hallway.isBlocked,
+                            canPlacePiece = placePieceEnabled && !hallway.isBlocked,
                             placePieceLabel = placePieceLabel,
                             onClick = { onPlacePiece(hallway.id) },
                             modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -96,19 +115,31 @@ internal fun HauntedBoard(
 @Composable
 private fun HauntedRoom(
     room: GridCoord,
+    roomCard: RoomCard?,
+    canInspect: Boolean,
+    inspectRoomLabel: String,
+    onInspectRoom: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.clickable(
+            enabled = canInspect,
+            onClickLabel = inspectRoomLabel,
+            role = Role.Button,
+            onClick = onInspectRoom,
+        ),
         shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = if (canInspect) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = "${room.row + 1}.${room.col + 1}",
-                style = MaterialTheme.typography.labelLarge,
-            )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(text = "${room.row + 1}.${room.col + 1}", style = MaterialTheme.typography.labelLarge)
+            roomCard?.let { card ->
+                Text(
+                    text = stringResource(Res.string.haunted_room_card, card.id),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
         }
     }
 }

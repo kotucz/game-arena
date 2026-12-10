@@ -1,6 +1,7 @@
 package cz.kotu.game.haunted.model
 
 import kotlin.jvm.JvmInline
+import kotlin.random.Random
 
 @JvmInline
 value class HauntedPlayerId(val value: String)
@@ -44,6 +45,19 @@ data class PlacedPiece(
     val id: String,
     val ownerId: HauntedPlayerId,
     val strength: PieceStrength,
+)
+
+data class RoomCard(val id: String) {
+    companion object {
+        fun all(): List<RoomCard> = GridCoord.all.indices.map { index ->
+            RoomCard("room-card-${index + 1}")
+        }
+    }
+}
+
+data class PendingRoomInspection(
+    val playerId: HauntedPlayerId,
+    val hallwayId: String,
 )
 
 data class HallwaySlot(
@@ -115,9 +129,13 @@ data class HauntedGameState private constructor(
     val pieceSupplies: Map<HauntedPlayerId, List<PieceStrength>>,
     val rooms: List<GridCoord>,
     val hallways: List<HallwaySlot>,
+    private val roomCardsByRoom: Map<GridCoord, RoomCard>,
+    private val revealedRoomCardsByPlayer: Map<HauntedPlayerId, Map<GridCoord, RoomCard>>,
+    val pendingRoomInspection: PendingRoomInspection? = null,
 ) {
     fun placePiece(playerId: HauntedPlayerId, hallwayId: String): HauntedGameState {
         require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
+        require(pendingRoomInspection == null) { "Inspect an adjacent room before placing another piece." }
         val hallway = hallways.firstOrNull { it.id == hallwayId }
             ?: throw IllegalArgumentException("Unknown hallway: $hallwayId")
         require(!hallway.isBlocked) { "Cannot place a piece in a blocked hallway: $hallwayId" }
@@ -137,23 +155,54 @@ data class HauntedGameState private constructor(
             hallways = hallways.map { slot ->
                 if (slot.id == hallwayId) slot.copy(pieces = slot.pieces + piece) else slot
             },
+            pendingRoomInspection = PendingRoomInspection(playerId, hallwayId),
         )
+    }
+
+    fun inspectRoom(playerId: HauntedPlayerId, room: GridCoord): HauntedGameState {
+        require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
+        val pendingInspection = pendingRoomInspection
+            ?: throw IllegalArgumentException("There is no room inspection to complete.")
+        require(pendingInspection.playerId == playerId) {
+            "Only the player who placed the piece can inspect a room."
+        }
+        val hallway = hallways.first { it.id == pendingInspection.hallwayId }
+        require(room in hallway.adjacentRooms.toList()) {
+            "Room (${room.row}, ${room.col}) is not adjacent to hallway ${hallway.id}."
+        }
+
+        val roomCard = roomCardsByRoom.getValue(room)
+        val playerRevealedCards = revealedRoomCardsByPlayer.getValue(playerId)
+
+        return copy(
+            revealedRoomCardsByPlayer = revealedRoomCardsByPlayer +
+                    (playerId to (playerRevealedCards + (room to roomCard))),
+            pendingRoomInspection = null,
+        )
+    }
+
+    fun revealedRoomCard(playerId: HauntedPlayerId, room: GridCoord): RoomCard? {
+        require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
+        return revealedRoomCardsByPlayer.getValue(playerId)[room]
     }
 
     companion object {
         const val MIN_PLAYER_COUNT = 2
         const val MAX_PLAYER_COUNT = 4
 
-        fun create(playerCount: Int): HauntedGameState {
+        fun create(playerCount: Int, random: Random = Random.Default): HauntedGameState {
             require(playerCount in MIN_PLAYER_COUNT..MAX_PLAYER_COUNT) {
                 "Haunted games require 2 to 4 players."
             }
             val players = (1..playerCount).map { number -> HauntedPlayerId("haunted-player-$number") }
+            val rooms = GridCoord.all
             return HauntedGameState(
                 players = players,
                 pieceSupplies = players.associateWith { PieceStrength.startingSupply() },
-                rooms = GridCoord.all,
+                rooms = rooms,
                 hallways = HallwaySlot.all(),
+                roomCardsByRoom = rooms.zip(RoomCard.all().shuffled(random)).toMap(),
+                revealedRoomCardsByPlayer = players.associateWith { emptyMap() },
             )
         }
     }

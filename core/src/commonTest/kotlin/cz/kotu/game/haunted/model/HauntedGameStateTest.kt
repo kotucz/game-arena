@@ -1,8 +1,11 @@
 package cz.kotu.game.haunted.model
 
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class HauntedGameStateTest {
     @Test
@@ -108,6 +111,7 @@ class HauntedGameStateTest {
         repeat(9) {
             state = state.placePiece(player, "H_0_0")
             placedStrengths += state.hallways.first { it.id == "H_0_0" }.pieces.last().strength
+            state = state.inspectRoom(player, GridCoord(0, 0))
         }
 
         assertEquals(
@@ -146,6 +150,61 @@ class HauntedGameStateTest {
         assertFailsWith<IllegalArgumentException> {
             state.placePiece(state.players.first(), "unknown")
         }
+    }
+
+    @Test
+    fun placementRequiresThePlayerToInspectAnAdjacentRoomBeforeTheNextPiece() {
+        val state = HauntedGameState.create(2)
+        val player = state.players.first()
+        val otherPlayer = state.players.last()
+        val hallwayId = "H_0_0"
+        val hallway = state.hallways.first { it.id == hallwayId }
+        val room = hallway.adjacentRooms.first
+        val placedState = state.placePiece(player, hallwayId)
+
+        assertEquals(PendingRoomInspection(player, hallwayId), placedState.pendingRoomInspection)
+        assertFailsWith<IllegalArgumentException> {
+            placedState.placePiece(player, hallwayId)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            placedState.inspectRoom(otherPlayer, room)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            placedState.inspectRoom(player, GridCoord(0, 1))
+        }
+
+        val inspectedState = placedState.inspectRoom(player, room)
+
+        assertNull(inspectedState.pendingRoomInspection)
+        assertNotNull(inspectedState.revealedRoomCard(player, room))
+        assertNull(inspectedState.revealedRoomCard(otherPlayer, room))
+        assertFailsWith<IllegalArgumentException> {
+            inspectedState.inspectRoom(player, room)
+        }
+    }
+
+    @Test
+    fun randomizedRoomCardsAreUniqueAndRepeatableWithTheSameSeed() {
+        val randomSeed = 42
+        val firstGame = inspectEveryRoom(HauntedGameState.create(2, Random(randomSeed)))
+        val secondGame = inspectEveryRoom(HauntedGameState.create(2, Random(randomSeed)))
+
+        assertEquals(firstGame, secondGame)
+        assertEquals(GridCoord.all.size, firstGame.values.map(RoomCard::id).distinct().size)
+    }
+
+    private fun inspectEveryRoom(initialState: HauntedGameState): Map<GridCoord, RoomCard> {
+        var state = initialState
+        val revealedCards = mutableMapOf<GridCoord, RoomCard>()
+
+        GridCoord.all.forEachIndexed { index, room ->
+            val player = state.players[index % state.players.size]
+            val hallway = state.hallways.first { room in it.adjacentRooms.toList() }
+            state = state.placePiece(player, hallway.id).inspectRoom(player, room)
+            revealedCards[room] = state.revealedRoomCard(player, room)!!
+        }
+
+        return revealedCards
     }
 
     @Test
