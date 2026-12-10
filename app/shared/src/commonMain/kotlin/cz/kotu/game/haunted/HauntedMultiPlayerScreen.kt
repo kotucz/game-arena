@@ -1,11 +1,13 @@
 package cz.kotu.game.haunted
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -110,7 +112,7 @@ fun HauntedMultiPlayerScreen(
                 itemKey = { "${game.generation}:${it.id.value}" },
                 modifier = Modifier.weight(1f),
             ) { player ->
-                HauntedPlayerPanel(player)
+                HauntedPlayerPanel(player, game.state)
             }
         } else {
             Text(stringResource(Res.string.haunted_viewing_as))
@@ -127,7 +129,7 @@ fun HauntedMultiPlayerScreen(
             }
 
             key(selectedPlayerId) {
-                HauntedPlayerPanel(selectedPlayer, modifier = Modifier.weight(1f))
+                HauntedPlayerPanel(selectedPlayer, game.state, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -136,6 +138,7 @@ fun HauntedMultiPlayerScreen(
 @Composable
 private fun HauntedPlayerPanel(
     player: HauntedLocalPlayer,
+    gameState: HauntedGameState,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -145,16 +148,24 @@ private fun HauntedPlayerPanel(
         Column(
             modifier = Modifier.fillMaxSize().padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 text = stringResource(Res.string.haunted_player_screen_title, player.displayName),
                 style = MaterialTheme.typography.titleLarge,
             )
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            ) {
+                val boardSize = minOf(maxWidth, maxHeight)
+                HauntedBoard(
+                    gameState = gameState,
+                    modifier = Modifier.size(boardSize).align(Alignment.Center),
+                )
+            }
             Text(
                 text = stringResource(Res.string.haunted_gameplay_placeholder),
-                modifier = Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
             )
         }
     }
