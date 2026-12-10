@@ -5,9 +5,103 @@ import kotlin.jvm.JvmInline
 @JvmInline
 value class HauntedPlayerId(val value: String)
 
+data class GridCoord(val row: Int, val col: Int) {
+    init {
+        require(row in 0..3 && col in 0..3) { "GridCoord out of 4x4 bounds: ($row, $col)" }
+    }
+
+    val index: Int get() = row * GRID_SIZE + col
+
+    companion object {
+        const val GRID_SIZE = 4
+
+        val all: List<GridCoord> = (0 until GRID_SIZE).flatMap { row ->
+            (0 until GRID_SIZE).map { col -> GridCoord(row, col) }
+        }
+    }
+}
+
+enum class HallwayOrientation {
+    HORIZONTAL,
+    VERTICAL,
+}
+
+@JvmInline
+value class PieceStrength(val value: Int)
+
+data class PlacedPiece(
+    val ownerId: HauntedPlayerId,
+    val strength: PieceStrength,
+)
+
+data class HallwaySlot(
+    val id: String,
+    val orientation: HallwayOrientation,
+    val row: Int,
+    val col: Int,
+    val isBlocked: Boolean = false,
+    val pieces: List<PlacedPiece> = emptyList(),
+) {
+    init {
+        val validPosition = when (orientation) {
+            HallwayOrientation.HORIZONTAL -> row in 0 until GRID_SIZE - 1 && col in 0 until GRID_SIZE
+            HallwayOrientation.VERTICAL -> row in 0 until GRID_SIZE && col in 0 until GRID_SIZE - 1
+        }
+        require(validPosition) { "Hallway position out of bounds: $orientation ($row, $col)" }
+        require(id == idFor(orientation, row, col)) {
+            "Hallway ID does not match its position: $id"
+        }
+    }
+
+    val adjacentRooms: Pair<GridCoord, GridCoord>
+        get() = when (orientation) {
+            HallwayOrientation.HORIZONTAL -> GridCoord(row, col) to GridCoord(row + 1, col)
+            HallwayOrientation.VERTICAL -> GridCoord(row, col) to GridCoord(row, col + 1)
+        }
+
+    fun strengthOf(playerId: HauntedPlayerId): Int =
+        pieces.filter { it.ownerId == playerId }.sumOf { it.strength.value }
+
+    fun totalStrength(): Int = pieces.sumOf { it.strength.value }
+
+    companion object {
+        fun all(): List<HallwaySlot> = buildList {
+            for (row in 0 until GRID_SIZE - 1) {
+                for (col in 0 until GRID_SIZE) {
+                    add(
+                        HallwaySlot(
+                            id = idFor(HallwayOrientation.HORIZONTAL, row, col),
+                            orientation = HallwayOrientation.HORIZONTAL,
+                            row = row,
+                            col = col,
+                        ),
+                    )
+                }
+            }
+            for (row in 0 until GRID_SIZE) {
+                for (col in 0 until GRID_SIZE - 1) {
+                    add(
+                        HallwaySlot(
+                            id = idFor(HallwayOrientation.VERTICAL, row, col),
+                            orientation = HallwayOrientation.VERTICAL,
+                            row = row,
+                            col = col,
+                        ),
+                    )
+                }
+            }
+        }
+
+        private fun idFor(orientation: HallwayOrientation, row: Int, col: Int): String =
+            "${if (orientation == HallwayOrientation.HORIZONTAL) "H" else "V"}_${row}_$col"
+    }
+}
+
 @ConsistentCopyVisibility
 data class HauntedGameState private constructor(
     val players: List<HauntedPlayerId>,
+    val rooms: List<GridCoord>,
+    val hallways: List<HallwaySlot>,
 ) {
     companion object {
         const val MIN_PLAYER_COUNT = 2
@@ -21,7 +115,11 @@ data class HauntedGameState private constructor(
                 players = (1..playerCount).map { number ->
                     HauntedPlayerId("haunted-player-$number")
                 },
+                rooms = GridCoord.all,
+                hallways = HallwaySlot.all(),
             )
         }
     }
 }
+
+private const val GRID_SIZE = GridCoord.GRID_SIZE
