@@ -25,6 +25,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -32,6 +33,7 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
@@ -498,5 +500,46 @@ class GamesManagerTest {
         assertEquals(1, emissions[1].size)
         assertEquals("game-1", emissions[1][0].id)
         job.cancel()
+    }
+
+    @Test
+    fun closeCancelsPluginBackgroundScope() = runBlocking {
+        val userDao = mockk<UserDao> {
+            coEvery { findByFirebaseUid(uid("uid-alice")) } returns User(
+                firebaseUid = uid("uid-alice"),
+                username = "Alice",
+                usernameLower = "alice",
+            )
+        }
+        lateinit var capturedScope: kotlinx.coroutines.CoroutineScope
+        val plugin = object : ServerGamePlugin {
+            override val type: String = "custom"
+
+            override suspend fun create(
+                players: List<User>,
+                configJson: String,
+                context: ServerGameContext,
+            ): ManagedGame = object : ManagedGame {
+                override val metadata = context.newMetadata(type, players.map(User::firebaseUid))
+                override val status: Flow<RunningGameStatus> = flowOf(RunningGameStatus.Unknown)
+            }
+
+            override suspend fun restore(record: StoredGame, context: ServerGameContext): ManagedGame =
+                error("unused")
+
+            override fun activate(game: ManagedGame, context: ServerGameContext) {
+                capturedScope = context.scope
+            }
+        }
+        val manager = GamesManager(userDao = userDao, plugins = setOf(plugin))
+        manager.createGame(
+            type = "custom",
+            players = listOf(GamePlayer(uid("uid-alice"))),
+            configJson = "{}",
+        )
+
+        assertTrue(capturedScope.isActive)
+        manager.close()
+        assertFalse(capturedScope.isActive)
     }
 }

@@ -28,6 +28,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.server.sse.SSE
 import io.netty.channel.ChannelOption
+import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -36,8 +37,6 @@ import org.slf4j.event.Level
 
 fun main() {
     val serverConfig = ServerConfig.load()
-
-    val serverComponent = ServerComponent::class.create(serverConfig)
 
     embeddedServer(
         factory = Netty,
@@ -59,14 +58,31 @@ fun main() {
             }
         },
         module = {
+            val serverComponent = ServerComponent::class.create(serverConfig)
             module(serverComponent)
-        }
+        },
     ).start(wait = true)
 }
 
 fun Application.module(serverComponent: ServerBindings) {
-    Napier.base(DebugAntilog())
+    val antilog = DebugAntilog()
+    Napier.base(antilog)
     Napier.i { "Starting GameArena server" }
+
+    val database = serverComponent.database
+    val gamesManager = serverComponent.gamesManager
+    val serverConfig = serverComponent.serverConfig
+    val pushNotificationService = serverComponent.notificationService
+    val tokenVerifier = serverComponent.tokenVerifier
+
+    var stoppedSubscription: DisposableHandle? = null
+    stoppedSubscription = monitor.subscribe(ApplicationStopped) { stoppedApp ->
+        if (stoppedApp !== this) return@subscribe
+        stoppedSubscription?.dispose()
+        gamesManager.close()
+        database.close()
+        Napier.takeLogarithm(antilog)
+    }
 
     install(CallLogging) {
         level = Level.INFO
@@ -86,11 +102,6 @@ fun Application.module(serverComponent: ServerBindings) {
     }
     install(SSE)
 
-    val database = serverComponent.database
-    val gamesManager = serverComponent.gamesManager
-    val serverConfig = serverComponent.serverConfig
-    val pushNotificationService = serverComponent.notificationService
-    val tokenVerifier = serverComponent.tokenVerifier
     runBlocking { gamesManager.restorePersistedGames() }
 
     configureSecurity(database, serverConfig, tokenVerifier)
@@ -121,9 +132,5 @@ fun Application.module(serverComponent: ServerBindings) {
 
         adminRoutes(pushNotificationService, database.userDao())
         staticRoutes(webRoot, serverConfig.mediaRoot)
-    }
-
-    monitor.subscribe(ApplicationStopped) {
-        database.close()
     }
 }

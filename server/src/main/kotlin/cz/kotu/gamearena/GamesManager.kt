@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -29,7 +30,7 @@ class GamesManager(
     private val gameDao: GameDao? = null,
     private val userDao: UserDao,
     plugins: Set<ServerGamePlugin> = emptySet(),
-) {
+) : AutoCloseable {
     private val serverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val games = ConcurrentHashMap<String, ManagedGame>()
     private val gamesUpdated = MutableStateFlow(0)
@@ -170,6 +171,9 @@ class GamesManager(
         return GameMetadata(id = id, type = type, playerUids = playerUids, createdAt = clock())
     }
 
+    override fun close() {
+        serverScope.cancel()
+    }
 }
 
 data class GameMetadata(

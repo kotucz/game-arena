@@ -26,7 +26,7 @@ class FakeTokenVerifier : TokenVerifier {
         claimsMap[token] = claims
     }
 
-    override fun verify(idToken: String): FirebaseUserClaims? {
+    override suspend fun verify(idToken: String): FirebaseUserClaims? {
         claimsMap[idToken]?.let { return it }
         // Bearer tokens must use token68 characters; a colon is not valid.
         if (idToken.startsWith("test-token-")) {

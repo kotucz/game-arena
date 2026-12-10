@@ -6,6 +6,8 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import cz.kotu.gamearena.model.FirebaseUid
 import io.github.aakira.napier.Napier
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 
@@ -17,7 +19,7 @@ data class FirebaseUserClaims(
 )
 
 interface TokenVerifier {
-    fun verify(idToken: String): FirebaseUserClaims?
+    suspend fun verify(idToken: String): FirebaseUserClaims?
 }
 
 class FirebaseTokenVerifier(
@@ -30,20 +32,22 @@ class FirebaseTokenVerifier(
         Napier.w("Firebase auth verification unavailable", it)
     }.getOrNull()
 
-    override fun verify(idToken: String): FirebaseUserClaims? {
-        if (idToken.isBlank() || firebaseAuth == null) return null
-        return runCatching {
-            val token = firebaseAuth!!.verifyIdToken(idToken)
-            FirebaseUserClaims(
-                uid = FirebaseUid(token.uid),
-                email = token.email,
-                name = token.name,
-                picture = token.picture,
-            )
-        }.onFailure {
-            Napier.w("Firebase ID token verification failed", it)
-        }.getOrNull()
-    }
+    override suspend fun verify(idToken: String): FirebaseUserClaims? =
+        withContext(Dispatchers.IO) {
+            if (idToken.isBlank()) return@withContext null
+            val auth = firebaseAuth ?: return@withContext null
+            runCatching {
+                val token = auth.verifyIdToken(idToken)
+                FirebaseUserClaims(
+                    uid = FirebaseUid(token.uid),
+                    email = token.email,
+                    name = token.name,
+                    picture = token.picture,
+                )
+            }.onFailure {
+                Napier.w("Firebase ID token verification failed", it)
+            }.getOrNull()
+        }
 
     private fun ensureFirebaseInitialized(config: File) {
         if (!config.exists() || !config.isFile()) {
