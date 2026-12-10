@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -25,6 +27,7 @@ import cz.kotu.game.haunted.model.HallwaySlot
 import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerId
 import cz.kotu.game.haunted.model.RoomCard
+import cz.kotu.game.haunted.model.RoomCardPointer
 import gamearena.app.shared.generated.resources.Res
 import gamearena.app.shared.generated.resources.haunted_inspect_room
 import gamearena.app.shared.generated.resources.haunted_place_piece
@@ -135,6 +138,11 @@ private fun HauntedRoom(
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(text = "${room.row + 1}.${room.col + 1}", style = MaterialTheme.typography.labelLarge)
             roomCard?.let { card ->
+                Icon(
+                    imageVector = card.pointer.icon,
+                    contentDescription = card.pointer.name,
+                    modifier = Modifier.rotate(if (card.pointer == RoomCardPointer.MIRROR) 90f else 0f),
+                )
                 Text(
                     text = stringResource(Res.string.haunted_room_card, card.id),
                     style = MaterialTheme.typography.labelSmall,
