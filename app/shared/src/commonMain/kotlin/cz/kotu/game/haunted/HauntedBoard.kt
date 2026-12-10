@@ -2,6 +2,7 @@ package cz.kotu.game.haunted
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,19 +16,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HallwayOrientation
+import cz.kotu.game.haunted.model.HallwaySlot
 import cz.kotu.game.haunted.model.HauntedGameState
+import cz.kotu.game.haunted.model.HauntedPlayerId
+import gamearena.app.shared.generated.resources.Res
+import gamearena.app.shared.generated.resources.haunted_place_piece
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun HauntedBoard(
     gameState: HauntedGameState,
+    playerId: HauntedPlayerId,
+    onPlacePiece: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val corridorColor = MaterialTheme.colorScheme.tertiaryContainer
     val rooms = gameState.rooms.associateBy { it.row to it.col }
     val hallways = gameState.hallways.associateBy { Triple(it.orientation, it.row, it.col) }
+    val hasPieces = gameState.pieceSupplies[playerId].orEmpty().isNotEmpty()
+    val placePieceLabel = stringResource(Res.string.haunted_place_piece)
 
     Column(modifier = modifier) {
         for (row in 0 until GridCoord.GRID_SIZE) {
@@ -42,7 +53,15 @@ internal fun HauntedBoard(
                             hallway.pieces.isNotEmpty() -> MaterialTheme.colorScheme.secondaryContainer
                             else -> corridorColor
                         }
-                        Corridor(Modifier.weight(CORRIDOR_WEIGHT).fillMaxHeight(), color)
+                        HallwayCorridor(
+                            hallway = hallway,
+                            color = color,
+                            pieceColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            canPlacePiece = hasPieces && !hallway.isBlocked,
+                            placePieceLabel = placePieceLabel,
+                            onClick = { onPlacePiece(hallway.id) },
+                            modifier = Modifier.weight(CORRIDOR_WEIGHT).fillMaxHeight(),
+                        )
                     }
                 }
             }
@@ -55,7 +74,15 @@ internal fun HauntedBoard(
                             hallway.pieces.isNotEmpty() -> MaterialTheme.colorScheme.secondaryContainer
                             else -> corridorColor
                         }
-                        Corridor(Modifier.weight(1f).fillMaxHeight(), color)
+                        HallwayCorridor(
+                            hallway = hallway,
+                            color = color,
+                            pieceColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            canPlacePiece = hasPieces && !hallway.isBlocked,
+                            placePieceLabel = placePieceLabel,
+                            onClick = { onPlacePiece(hallway.id) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
                         if (col < GridCoord.GRID_SIZE - 1) {
                             Spacer(modifier = Modifier.weight(CORRIDOR_WEIGHT).fillMaxHeight())
                         }
@@ -87,11 +114,43 @@ private fun HauntedRoom(
 }
 
 @Composable
-private fun Corridor(
+private fun HallwayCorridor(
+    hallway: HallwaySlot,
     modifier: Modifier,
     color: Color,
+    pieceColor: Color,
+    canPlacePiece: Boolean,
+    placePieceLabel: String,
+    onClick: () -> Unit,
 ) {
-    Box(modifier = modifier.background(color))
+    Box(
+        modifier = modifier
+            .background(color)
+            .clickable(
+                enabled = canPlacePiece,
+                onClickLabel = placePieceLabel,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (hallway.pieces.isNotEmpty()) {
+            val pieceLabels = hallway.pieces.map { it.strength.value.toString() }
+            if (hallway.orientation == HallwayOrientation.HORIZONTAL) {
+                Row {
+                    pieceLabels.forEach { label ->
+                        Text(label, color = pieceColor, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            } else {
+                Column {
+                    pieceLabels.forEach { label ->
+                        Text(label, color = pieceColor, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+    }
 }
 
 private const val CORRIDOR_WEIGHT = 0.18f

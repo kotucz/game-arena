@@ -41,6 +41,10 @@ class HauntedMultiPlayerViewModel : ViewModel() {
         selectedPlayerId = playerId
     }
 
+    fun placePiece(playerId: HauntedPlayerId, hallwayId: String) {
+        game = game.copy(state = game.state.placePiece(playerId, hallwayId))
+    }
+
     fun updateLayout(show: Boolean) {
         showSideBySide = show
     }

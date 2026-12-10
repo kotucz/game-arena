@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.kotu.game.haunted.model.HauntedGameState
+import cz.kotu.game.haunted.model.PieceStrength
 import cz.kotu.gamearena.AppComponent
 import cz.kotu.tools.SideBySideScreens
 import gamearena.app.shared.generated.resources.Res
@@ -33,6 +34,7 @@ import gamearena.app.shared.generated.resources.arena_side_by_side
 import gamearena.app.shared.generated.resources.haunted_gameplay_placeholder
 import gamearena.app.shared.generated.resources.haunted_local_title
 import gamearena.app.shared.generated.resources.haunted_new_game
+import gamearena.app.shared.generated.resources.haunted_piece_supply
 import gamearena.app.shared.generated.resources.haunted_player_count
 import gamearena.app.shared.generated.resources.haunted_player_screen_title
 import gamearena.app.shared.generated.resources.haunted_viewing_as
@@ -112,7 +114,12 @@ fun HauntedMultiPlayerScreen(
                 itemKey = { "${game.generation}:${it.id.value}" },
                 modifier = Modifier.weight(1f),
             ) { player ->
-                HauntedPlayerPanel(player, game.state)
+                HauntedPlayerPanel(
+                    player, game.state,
+                    onPlacePiece = { hallwayId ->
+                        viewModel.placePiece(player.id, hallwayId)
+                    },
+                )
             }
         } else {
             Text(stringResource(Res.string.haunted_viewing_as))
@@ -129,7 +136,12 @@ fun HauntedMultiPlayerScreen(
             }
 
             key(selectedPlayerId) {
-                HauntedPlayerPanel(selectedPlayer, game.state, modifier = Modifier.weight(1f))
+                HauntedPlayerPanel(
+                    selectedPlayer,
+                    game.state,
+                    onPlacePiece = { hallwayId -> viewModel.placePiece(selectedPlayer.id, hallwayId) },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
@@ -139,8 +151,10 @@ fun HauntedMultiPlayerScreen(
 private fun HauntedPlayerPanel(
     player: HauntedLocalPlayer,
     gameState: HauntedGameState,
+    onPlacePiece: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val pieceSupply = gameState.pieceSupplies.getValue(player.id)
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -154,12 +168,23 @@ private fun HauntedPlayerPanel(
                 text = stringResource(Res.string.haunted_player_screen_title, player.displayName),
                 style = MaterialTheme.typography.titleLarge,
             )
+            Text(
+                text = stringResource(
+                    Res.string.haunted_piece_supply,
+                    pieceSupply.count { it == PieceStrength.ONE },
+                    pieceSupply.count { it == PieceStrength.TWO },
+                    pieceSupply.count { it == PieceStrength.FOUR },
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
             BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth().weight(1f),
             ) {
                 val boardSize = minOf(maxWidth, maxHeight)
                 HauntedBoard(
                     gameState = gameState,
+                    playerId = player.id,
+                    onPlacePiece = onPlacePiece,
                     modifier = Modifier.size(boardSize).align(Alignment.Center),
                 )
             }

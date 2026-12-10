@@ -98,6 +98,57 @@ class HauntedGameStateTest {
     }
 
     @Test
+    fun placePieceUsesTheFirstAvailableStrengthAndUpdatesOnlyThatPlayer() {
+        val initialState = HauntedGameState.create(2)
+        val player = initialState.players.first()
+        val otherPlayer = initialState.players.last()
+        var state = initialState
+        val placedStrengths = mutableListOf<PieceStrength>()
+
+        repeat(9) {
+            state = state.placePiece(player, "H_0_0")
+            placedStrengths += state.hallways.first { it.id == "H_0_0" }.pieces.last().strength
+        }
+
+        assertEquals(
+            listOf(
+                PieceStrength.ONE,
+                PieceStrength.ONE,
+                PieceStrength.ONE,
+                PieceStrength.ONE,
+                PieceStrength.TWO,
+                PieceStrength.TWO,
+                PieceStrength.TWO,
+                PieceStrength.FOUR,
+                PieceStrength.FOUR,
+            ),
+            placedStrengths,
+        )
+        assertEquals(emptyList(), state.pieceSupplies.getValue(player))
+        assertEquals(9, state.hallways.first { it.id == "H_0_0" }.pieces.size)
+        assertEquals(9, state.hallways.flatMap { it.pieces }.map { it.id }.distinct().size)
+        assertEquals(9, initialState.pieceSupplies.getValue(player).size)
+        assertEquals(emptyList(), initialState.hallways.first { it.id == "H_0_0" }.pieces)
+        assertEquals(9, state.pieceSupplies.getValue(otherPlayer).size)
+
+        assertFailsWith<IllegalArgumentException> {
+            state.placePiece(player, "H_0_0")
+        }
+    }
+
+    @Test
+    fun placePieceRejectsPlayersAndHallwaysOutsideTheGame() {
+        val state = HauntedGameState.create(2)
+
+        assertFailsWith<IllegalArgumentException> {
+            state.placePiece(HauntedPlayerId("unknown"), "H_0_0")
+        }
+        assertFailsWith<IllegalArgumentException> {
+            state.placePiece(state.players.first(), "unknown")
+        }
+    }
+
+    @Test
     fun createRejectsUnsupportedPlayerCounts() {
         assertFailsWith<IllegalArgumentException> {
             HauntedGameState.create(HauntedGameState.MIN_PLAYER_COUNT - 1)

@@ -116,6 +116,30 @@ data class HauntedGameState private constructor(
     val rooms: List<GridCoord>,
     val hallways: List<HallwaySlot>,
 ) {
+    fun placePiece(playerId: HauntedPlayerId, hallwayId: String): HauntedGameState {
+        require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
+        val hallway = hallways.firstOrNull { it.id == hallwayId }
+            ?: throw IllegalArgumentException("Unknown hallway: $hallwayId")
+        require(!hallway.isBlocked) { "Cannot place a piece in a blocked hallway: $hallwayId" }
+
+        val supply = pieceSupplies[playerId].orEmpty()
+        val strength = supply.firstOrNull()
+            ?: throw IllegalArgumentException("Player has no pieces left: ${playerId.value}")
+        val pieceNumber = hallways.sumOf { slot -> slot.pieces.count { it.ownerId == playerId } } + 1
+        val piece = PlacedPiece(
+            id = "haunted-piece-${playerId.value}-$pieceNumber",
+            ownerId = playerId,
+            strength = strength,
+        )
+
+        return copy(
+            pieceSupplies = pieceSupplies + (playerId to supply.drop(1)),
+            hallways = hallways.map { slot ->
+                if (slot.id == hallwayId) slot.copy(pieces = slot.pieces + piece) else slot
+            },
+        )
+    }
+
     companion object {
         const val MIN_PLAYER_COUNT = 2
         const val MAX_PLAYER_COUNT = 4
