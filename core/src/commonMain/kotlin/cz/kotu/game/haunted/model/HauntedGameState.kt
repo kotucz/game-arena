@@ -47,10 +47,48 @@ data class PlacedPiece(
     val strength: PieceStrength,
 )
 
-data class RoomCard(val id: String) {
+enum class RoomCardSet {
+    A,
+    B,
+    C,
+    D,
+}
+
+enum class RoomCardPointer {
+    DIAGONAL,
+    QUADRANT,
+    CLOCKWISE,
+    MIRROR,
+}
+
+enum class RoomCardFind {
+    GEM,
+    CURSE,
+}
+
+data class RoomCard(
+    val set: RoomCardSet,
+    val pointer: RoomCardPointer,
+    val find: RoomCardFind,
+) {
+    init {
+        val expectedFind = if (set.ordinal == pointer.ordinal) RoomCardFind.CURSE else RoomCardFind.GEM
+        require(find == expectedFind) {
+            "Room card $set/$pointer must find $expectedFind"
+        }
+    }
+
+    val id: String get() = "${set.name}_${pointer.name}"
+
     companion object {
-        fun all(): List<RoomCard> = GridCoord.all.indices.map { index ->
-            RoomCard("room-card-${index + 1}")
+        fun all(): List<RoomCard> = RoomCardSet.entries.flatMap { set ->
+            RoomCardPointer.entries.map { pointer ->
+                RoomCard(
+                    set = set,
+                    pointer = pointer,
+                    find = if (set.ordinal == pointer.ordinal) RoomCardFind.CURSE else RoomCardFind.GEM,
+                )
+            }
         }
     }
 }

@@ -193,6 +193,36 @@ class HauntedGameStateTest {
         assertEquals(GridCoord.all.size, firstGame.values.map(RoomCard::id).distinct().size)
     }
 
+    @Test
+    fun roomCardDeckHasOneOrdinalMatchedCursePerSet() {
+        val cards = RoomCard.all()
+
+        assertEquals(16, cards.size)
+        assertEquals(16, cards.map(RoomCard::id).distinct().size)
+        RoomCardSet.entries.forEach { set ->
+            val setCards = cards.filter { it.set == set }
+            assertEquals(RoomCardPointer.entries.toSet(), setCards.map(RoomCard::pointer).toSet())
+            assertEquals(1, setCards.count { it.find == RoomCardFind.CURSE })
+            assertEquals(
+                set.ordinal,
+                setCards.single { it.find == RoomCardFind.CURSE }.pointer.ordinal,
+            )
+        }
+    }
+
+    @Test
+    fun roomCardsRejectFindsThatDoNotMatchTheirSetAndPointer() {
+        assertFailsWith<IllegalArgumentException> {
+            RoomCard(RoomCardSet.A, RoomCardPointer.DIAGONAL, RoomCardFind.GEM)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            RoomCard(RoomCardSet.B, RoomCardPointer.QUADRANT, RoomCardFind.GEM)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            RoomCard(RoomCardSet.D, RoomCardPointer.MIRROR, RoomCardFind.GEM)
+        }
+    }
+
     private fun inspectEveryRoom(initialState: HauntedGameState): Map<GridCoord, RoomCard> {
         var state = initialState
         val revealedCards = mutableMapOf<GridCoord, RoomCard>()
