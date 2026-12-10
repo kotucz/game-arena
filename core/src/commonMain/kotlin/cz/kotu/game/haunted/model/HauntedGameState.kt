@@ -26,10 +26,22 @@ enum class HallwayOrientation {
     VERTICAL,
 }
 
-@JvmInline
-value class PieceStrength(val value: Int)
+enum class PieceStrength(val value: Int) {
+    ONE(1),
+    TWO(2),
+    FOUR(4);
+
+    companion object {
+        fun startingSupply(): List<PieceStrength> = buildList {
+            repeat(4) { add(ONE) }
+            repeat(3) { add(TWO) }
+            repeat(2) { add(FOUR) }
+        }
+    }
+}
 
 data class PlacedPiece(
+    val id: String,
     val ownerId: HauntedPlayerId,
     val strength: PieceStrength,
 )
@@ -100,6 +112,7 @@ data class HallwaySlot(
 @ConsistentCopyVisibility
 data class HauntedGameState private constructor(
     val players: List<HauntedPlayerId>,
+    val pieceSupplies: Map<HauntedPlayerId, List<PieceStrength>>,
     val rooms: List<GridCoord>,
     val hallways: List<HallwaySlot>,
 ) {
@@ -111,10 +124,10 @@ data class HauntedGameState private constructor(
             require(playerCount in MIN_PLAYER_COUNT..MAX_PLAYER_COUNT) {
                 "Haunted games require 2 to 4 players."
             }
+            val players = (1..playerCount).map { number -> HauntedPlayerId("haunted-player-$number") }
             return HauntedGameState(
-                players = (1..playerCount).map { number ->
-                    HauntedPlayerId("haunted-player-$number")
-                },
+                players = players,
+                pieceSupplies = players.associateWith { PieceStrength.startingSupply() },
                 rooms = GridCoord.all,
                 hallways = HallwaySlot.all(),
             )

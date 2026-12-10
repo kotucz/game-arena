@@ -12,6 +12,18 @@ class HauntedGameStateTest {
 
             assertEquals(playerCount, gameState.players.size)
             assertEquals(playerCount, gameState.players.toSet().size)
+            assertEquals(playerCount, gameState.pieceSupplies.size)
+            gameState.pieceSupplies.values.forEach { supply ->
+                assertEquals(9, supply.size)
+                assertEquals(
+                    mapOf(
+                        PieceStrength.ONE to 4,
+                        PieceStrength.TWO to 3,
+                        PieceStrength.FOUR to 2,
+                    ),
+                    supply.groupingBy { it }.eachCount(),
+                )
+            }
             assertEquals(16, gameState.rooms.size)
             assertEquals((0..15).toList(), gameState.rooms.map(GridCoord::index))
             assertEquals(24, gameState.hallways.size)
@@ -74,15 +86,15 @@ class HauntedGameStateTest {
             row = 1,
             col = 2,
             pieces = listOf(
-                PlacedPiece(alice, PieceStrength(2)),
-                PlacedPiece(bob, PieceStrength(3)),
-                PlacedPiece(alice, PieceStrength(4)),
+                PlacedPiece("alice-1", alice, PieceStrength.TWO),
+                PlacedPiece("bob-1", bob, PieceStrength.ONE),
+                PlacedPiece("alice-2", alice, PieceStrength.FOUR),
             ),
         )
 
         assertEquals(6, hallway.strengthOf(alice))
-        assertEquals(3, hallway.strengthOf(bob))
-        assertEquals(9, hallway.totalStrength())
+        assertEquals(1, hallway.strengthOf(bob))
+        assertEquals(7, hallway.totalStrength())
     }
 
     @Test
