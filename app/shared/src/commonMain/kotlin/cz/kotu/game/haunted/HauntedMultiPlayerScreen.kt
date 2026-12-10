@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -186,14 +187,25 @@ private fun HauntedPlayerPanel(
             BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth().weight(1f),
             ) {
-                val boardSize = minOf(maxWidth, maxHeight)
-                HauntedBoard(
-                    gameState = gameState,
-                    playerId = player.id,
-                    onPlacePiece = onPlacePiece,
-                    onInspectRoom = onInspectRoom,
-                    modifier = Modifier.size(boardSize).align(Alignment.Center),
-                )
+                val boardSize = minOf(maxWidth * 0.65f, maxHeight)
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HauntedBoard(
+                        gameState = gameState,
+                        playerId = player.id,
+                        onPlacePiece = onPlacePiece,
+                        onInspectRoom = onInspectRoom,
+                        modifier = Modifier.size(boardSize),
+                    )
+                    HauntedRoomCardBoard(
+                        gameState = gameState,
+                        playerId = player.id,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
             }
             Text(
                 text = stringResource(
