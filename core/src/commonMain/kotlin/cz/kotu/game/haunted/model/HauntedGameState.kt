@@ -58,7 +58,39 @@ enum class RoomCardPointer {
     DIAGONAL,
     QUADRANT,
     CLOCKWISE,
-    MIRROR,
+    MIRROR;
+
+    fun targetFrom(room: GridCoord): GridCoord = when (this) {
+        DIAGONAL -> GridCoord(
+            row = room.row + if (room.row < GridCoord.GRID_SIZE / 2) 2 else -2,
+            col = room.col + if (room.col < GridCoord.GRID_SIZE / 2) 2 else -2,
+        )
+
+        QUADRANT -> GridCoord(row = room.row xor 1, col = room.col xor 1)
+        CLOCKWISE -> clockwiseTargetFrom(room)
+        MIRROR -> GridCoord(row = GridCoord.GRID_SIZE - 1 - room.row, col = room.col)
+    }
+
+    private fun clockwiseTargetFrom(room: GridCoord): GridCoord {
+        val ring = if (room.row in 1..2 && room.col in 1..2) {
+            INNER_CLOCKWISE_RING
+        } else {
+            OUTER_CLOCKWISE_RING
+        }
+        val roomIndex = ring.indexOf(room)
+        return ring[(roomIndex + 2) % ring.size]
+    }
+
+    private companion object {
+        val OUTER_CLOCKWISE_RING = listOf(
+            GridCoord(0, 0), GridCoord(0, 1), GridCoord(0, 2), GridCoord(0, 3),
+            GridCoord(1, 3), GridCoord(2, 3), GridCoord(3, 3), GridCoord(3, 2),
+            GridCoord(3, 1), GridCoord(3, 0), GridCoord(2, 0), GridCoord(1, 0),
+        )
+        val INNER_CLOCKWISE_RING = listOf(
+            GridCoord(1, 1), GridCoord(1, 2), GridCoord(2, 2), GridCoord(2, 1),
+        )
+    }
 }
 
 enum class RoomCardFind {
