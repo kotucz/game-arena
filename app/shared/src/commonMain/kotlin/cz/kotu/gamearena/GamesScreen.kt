@@ -71,6 +71,7 @@ import gamearena.app.shared.generated.resources.contacts_status_game_over_all_co
 import gamearena.app.shared.generated.resources.contacts_status_game_over_red_connected
 import gamearena.app.shared.generated.resources.contacts_status_player_turn
 import gamearena.app.shared.generated.resources.contacts_status_waiting_for_multi_connect
+import gamearena.app.shared.generated.resources.haunted_start_local
 import gamearena.app.shared.generated.resources.tricks_game_name
 import gamearena.app.shared.generated.resources.tricks_start_local
 import org.jetbrains.compose.resources.stringResource
@@ -81,6 +82,7 @@ fun GamesScreen(
     themeMode: AppThemeMode,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onStartGotFive: () -> Unit,
+    onStartHauntedLocal: () -> Unit,
     onStartTricksLocal: () -> Unit,
     onDebugClick: () -> Unit,
     onGameClick: (RunningGame) -> Unit,
@@ -151,6 +153,9 @@ fun GamesScreen(
                 }
                 Button(onClick = onStartTricksLocal, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(Res.string.tricks_start_local))
+                }
+                Button(onClick = onStartHauntedLocal, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(Res.string.haunted_start_local))
                 }
             }
 

@@ -33,6 +33,7 @@ import com.mmk.kmpnotifier.KMPNotifier
 import com.mmk.kmpnotifier.push.firebase.firebasePushNotifier
 import cz.kotu.game.gotfive.GameViewModel
 import cz.kotu.game.gotfive.Table
+import cz.kotu.game.haunted.HauntedMultiPlayerScreen
 import cz.kotu.game.tricks.TricksMultiPlayerScreen
 import cz.kotu.gamearena.model.GameTypes
 import cz.kotu.gamearena.model.RunningGame
@@ -44,6 +45,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal const val GAMES_ROUTE = "games"
 internal const val GOT_FIVE_ROUTE = "got-five"
+internal const val HAUNTED_LOCAL_ROUTE = "haunted-local"
 internal const val TRICKS_LOCAL_ROUTE = "tricks-local"
 internal const val DEBUG_ROUTE = "debug"
 internal const val GAME_ROUTE = "game/{gameId}"
@@ -121,6 +123,7 @@ fun App(
                                 settings.putString(THEME_MODE_KEY, mode.name)
                             },
                             onStartGotFive = { navController.navigate(GOT_FIVE_ROUTE) },
+                            onStartHauntedLocal = { navController.navigate(HAUNTED_LOCAL_ROUTE) },
                             onStartTricksLocal = { navController.navigate(TRICKS_LOCAL_ROUTE) },
                             onDebugClick = { navController.navigate(DEBUG_ROUTE) },
                             onGameClick = { game -> navController.navigate("game/${game.id}") },
@@ -129,6 +132,13 @@ fun App(
 
                     composable(GOT_FIVE_ROUTE) {
                         GotFiveScreen(
+                            appComponent = appComponent,
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+
+                    composable(HAUNTED_LOCAL_ROUTE) {
+                        HauntedMultiPlayerScreen(
                             appComponent = appComponent,
                             onBack = { navController.popBackStack() },
                         )

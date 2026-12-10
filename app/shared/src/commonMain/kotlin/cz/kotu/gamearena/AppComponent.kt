@@ -4,6 +4,7 @@ import com.russhwolf.settings.Settings
 import cz.kotu.common.Notifications
 import cz.kotu.game.contacts.ContactsGameViewModel
 import cz.kotu.game.gotfive.GameViewModel
+import cz.kotu.game.haunted.HauntedMultiPlayerViewModel
 import cz.kotu.game.tricks.TricksMultiPlayerViewModel
 import cz.kotu.tools.MultiPlayerViewModel
 import io.ktor.client.HttpClient
@@ -30,6 +31,7 @@ abstract class AppComponent {
     abstract val notifications: Notifications
     abstract val settings: Settings
     abstract val gameViewModelFactory: () -> GameViewModel
+    abstract val hauntedMultiPlayerViewModelFactory: () -> HauntedMultiPlayerViewModel
     abstract val tricksMultiPlayerViewModelFactory: () -> TricksMultiPlayerViewModel
     abstract val multiPlayerViewModelFactory: (String, (String) -> HttpClient) -> MultiPlayerViewModel
 

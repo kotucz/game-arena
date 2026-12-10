@@ -1,0 +1,11 @@
+<resources>
+    <string name="haunted_start_local">Start Haunted (Local)</string>
+    <string name="haunted_local_title">Haunted · Local Multiplayer</string>
+    <string name="haunted_new_game">New Game</string>
+    <string name="haunted_player_count">Number of players</string>
+    <string name="haunted_viewing_as">Viewing as</string>
+    <string name="haunted_player_screen_title">%1$s&apos;s screen</string>
+    <string name="haunted_gameplay_placeholder">Haunted gameplay is a prototype. Game interactions will be added
+        later.
+    </string>
+</resources>
