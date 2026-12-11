@@ -27,8 +27,11 @@ import cz.kotu.game.haunted.model.HallwaySlot
 import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerId
 import cz.kotu.game.haunted.model.RoomCard
+import cz.kotu.game.haunted.model.RoomCardFind
 import cz.kotu.game.haunted.model.RoomCardPointer
 import gamearena.app.shared.generated.resources.Res
+import gamearena.app.shared.generated.resources.haunted_curse
+import gamearena.app.shared.generated.resources.haunted_gem
 import gamearena.app.shared.generated.resources.haunted_inspect_room
 import gamearena.app.shared.generated.resources.haunted_place_piece
 import gamearena.app.shared.generated.resources.haunted_room_card
@@ -138,11 +141,22 @@ private fun HauntedRoom(
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(text = "${room.row + 1}.${room.col + 1}", style = MaterialTheme.typography.labelLarge)
             roomCard?.let { card ->
-                Icon(
-                    imageVector = card.pointer.icon,
-                    contentDescription = card.pointer.name,
-                    modifier = Modifier.rotate(if (card.pointer == RoomCardPointer.MIRROR) 90f else 0f),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = card.pointer.icon,
+                        contentDescription = card.pointer.name,
+                        modifier = Modifier.rotate(if (card.pointer == RoomCardPointer.MIRROR) 90f else 0f),
+                    )
+                    RoomCardFindIcon(
+                        find = card.find,
+                        contentDescription = stringResource(
+                            when (card.find) {
+                                RoomCardFind.GEM -> Res.string.haunted_gem
+                                RoomCardFind.CURSE -> Res.string.haunted_curse
+                            },
+                        ),
+                    )
+                }
                 Text(
                     text = stringResource(Res.string.haunted_room_card, card.id),
                     style = MaterialTheme.typography.labelSmall,

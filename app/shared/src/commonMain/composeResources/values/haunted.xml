@@ -15,6 +15,8 @@
     <string name="haunted_room_card">Room card: %1$s</string>
     <string name="haunted_room_card_board">Room cards</string>
     <string name="haunted_room_card_set_header">Set</string>
-    <string name="haunted_room_card_hidden_accessibility">Set %1$s, %2$s: not revealed</string>
-    <string name="haunted_room_card_revealed_accessibility">Set %1$s, %2$s: revealed</string>
+    <string name="haunted_room_card_hidden_accessibility">Set %1$s, %2$s: pointer not inspected, %3$s</string>
+    <string name="haunted_room_card_revealed_accessibility">Set %1$s, %2$s: pointer inspected, %3$s</string>
+    <string name="haunted_gem">Gem</string>
+    <string name="haunted_curse">Curse</string>
 </resources>

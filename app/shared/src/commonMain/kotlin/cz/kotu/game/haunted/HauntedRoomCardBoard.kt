@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.RotateRight
+import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material3.Icon
@@ -30,9 +31,12 @@ import androidx.compose.ui.unit.dp
 import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerId
 import cz.kotu.game.haunted.model.RoomCard
+import cz.kotu.game.haunted.model.RoomCardFind
 import cz.kotu.game.haunted.model.RoomCardPointer
 import cz.kotu.game.haunted.model.RoomCardSet
 import gamearena.app.shared.generated.resources.Res
+import gamearena.app.shared.generated.resources.haunted_curse
+import gamearena.app.shared.generated.resources.haunted_gem
 import gamearena.app.shared.generated.resources.haunted_room_card_board
 import gamearena.app.shared.generated.resources.haunted_room_card_hidden_accessibility
 import gamearena.app.shared.generated.resources.haunted_room_card_revealed_accessibility
@@ -94,11 +98,18 @@ internal fun HauntedRoomCardBoard(
                 RoomCardPointer.entries.sortedBy { it.ordinal }.forEach { pointer ->
                     val card = cardsBySet.getValue(set).first { it.pointer == pointer }
                     val isRevealed = card.id in revealedCardIds
+                    val findLabel = stringResource(
+                        when (card.find) {
+                            RoomCardFind.GEM -> Res.string.haunted_gem
+                            RoomCardFind.CURSE -> Res.string.haunted_curse
+                        },
+                    )
                     val accessibilityLabel = stringResource(
                         if (isRevealed) Res.string.haunted_room_card_revealed_accessibility
                         else Res.string.haunted_room_card_hidden_accessibility,
                         card.set.name,
                         card.pointer.name,
+                        findLabel,
                     )
 
                     Surface(
@@ -116,10 +127,9 @@ internal fun HauntedRoomCardBoard(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = if (isRevealed) "✓" else "?",
-                                style = MaterialTheme.typography.labelSmall,
-                                textAlign = TextAlign.Center,
+                            RoomCardFindIcon(
+                                find = card.find,
+                                contentDescription = null,
                             )
                         }
                     }
@@ -135,4 +145,33 @@ internal val RoomCardPointer.icon: ImageVector
         RoomCardPointer.QUADRANT -> Icons.Filled.GridView
         RoomCardPointer.CLOCKWISE -> Icons.AutoMirrored.Filled.RotateRight
         RoomCardPointer.MIRROR -> Icons.Filled.Flip
+    }
+
+@Composable
+internal fun RoomCardFindIcon(
+    find: RoomCardFind,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+) {
+    when (find) {
+        RoomCardFind.GEM -> Icon(
+            imageVector = Icons.Filled.Diamond,
+            contentDescription = contentDescription,
+            modifier = modifier,
+            tint = find.tint,
+        )
+
+        RoomCardFind.CURSE -> Icon(
+            imageVector = HauntedSkullIcon,
+            contentDescription = contentDescription,
+            modifier = modifier,
+            tint = find.tint,
+        )
+    }
+}
+
+internal val RoomCardFind.tint
+    @Composable get() = when (this) {
+        RoomCardFind.GEM -> MaterialTheme.colorScheme.tertiary
+        RoomCardFind.CURSE -> MaterialTheme.colorScheme.error
     }
