@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerId
+import cz.kotu.game.haunted.model.PieceStrength
 import me.tatarka.inject.annotations.Inject
 
 internal data class HauntedLocalPlayer(
@@ -59,8 +60,8 @@ class HauntedMultiPlayerViewModel : ViewModel() {
         game = game.copy(state = game.state.selectHallway(playerId, hallwayId))
     }
 
-    fun inspectRoom(playerId: HauntedPlayerId, room: GridCoord) {
-        game = game.copy(state = game.state.inspectRoom(playerId, room))
+    fun inspectRoom(playerId: HauntedPlayerId, room: GridCoord, selectedPieces: List<PieceStrength>) {
+        game = game.copy(state = game.state.inspectRoom(playerId, room, selectedPieces))
     }
 
     fun updateLayout(show: Boolean) {

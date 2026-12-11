@@ -224,7 +224,14 @@ data class HauntedGameState private constructor(
         return copy(pendingRoomInspection = PendingRoomInspection(playerId, hallwayId))
     }
 
-    fun inspectRoom(playerId: HauntedPlayerId, room: GridCoord): HauntedGameState {
+    fun inspectRoom(playerId: HauntedPlayerId, room: GridCoord): HauntedGameState =
+        inspectRoom(playerId, room, emptyList())
+
+    fun inspectRoom(
+        playerId: HauntedPlayerId,
+        room: GridCoord,
+        selectedPieces: List<PieceStrength>,
+    ): HauntedGameState {
         require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
         val pendingInspection = pendingRoomInspection
             ?: throw IllegalArgumentException("There is no room inspection to complete.")
@@ -237,21 +244,30 @@ data class HauntedGameState private constructor(
         }
 
         val supply = pieceSupplies[playerId].orEmpty()
-        val strength = supply.firstOrNull()
-            ?: throw IllegalArgumentException("Player has no pieces left: ${playerId.value}")
-        val pieceNumber = hallways.sumOf { slot -> slot.pieces.count { it.ownerId == playerId } } + 1
-        val piece = PlacedPiece(
-            id = "haunted-piece-${playerId.value}-$pieceNumber",
-            ownerId = playerId,
-            strength = strength,
-        )
+        // With no explicit selection the first supply piece is placed, as before.
+        val piecesToPlace = selectedPieces.ifEmpty { listOfNotNull(supply.firstOrNull()) }
+        require(piecesToPlace.isNotEmpty()) { "Player has no pieces left: ${playerId.value}" }
+        val remainingSupply = supply.toMutableList()
+        piecesToPlace.forEach { strength ->
+            require(remainingSupply.remove(strength)) {
+                "Player does not have a $strength piece left: ${playerId.value}"
+            }
+        }
+        val firstPieceNumber = hallways.sumOf { slot -> slot.pieces.count { it.ownerId == playerId } } + 1
+        val pieces = piecesToPlace.mapIndexed { index, strength ->
+            PlacedPiece(
+                id = "haunted-piece-${playerId.value}-${firstPieceNumber + index}",
+                ownerId = playerId,
+                strength = strength,
+            )
+        }
         val roomCard = roomCardsByRoom.getValue(room)
         val playerRevealedCards = revealedRoomCardsByPlayer.getValue(playerId)
 
         return copy(
-            pieceSupplies = pieceSupplies + (playerId to supply.drop(1)),
+            pieceSupplies = pieceSupplies + (playerId to remainingSupply),
             hallways = hallways.map { slot ->
-                if (slot.id == hallway.id) slot.copy(pieces = slot.pieces + piece) else slot
+                if (slot.id == hallway.id) slot.copy(pieces = slot.pieces + pieces) else slot
             },
             revealedRoomCardsByPlayer = revealedRoomCardsByPlayer +
                     (playerId to (playerRevealedCards + (room to roomCard))),

@@ -141,6 +141,52 @@ class HauntedGameStateTest {
     }
 
     @Test
+    fun roomInspectionPlacesAllSelectedPiecesInsteadOfOnlyTheFirst() {
+        val initialState = HauntedGameState.create(2)
+        val player = initialState.players.first()
+        val selectedState = initialState.selectHallway(player, "H_0_0")
+        val selectedPieces = listOf(PieceStrength.FOUR, PieceStrength.ONE, PieceStrength.ONE)
+
+        val inspectedState = selectedState.inspectRoom(player, GridCoord(0, 0), selectedPieces)
+
+        val placedPieces = inspectedState.hallways.first { it.id == "H_0_0" }.pieces
+        assertEquals(selectedPieces, placedPieces.map(PlacedPiece::strength))
+        assertEquals(selectedPieces.size, placedPieces.map(PlacedPiece::id).distinct().size)
+        assertEquals(
+            listOf(
+                PieceStrength.ONE,
+                PieceStrength.ONE,
+                PieceStrength.TWO,
+                PieceStrength.TWO,
+                PieceStrength.TWO,
+                PieceStrength.FOUR,
+            ),
+            inspectedState.pieceSupplies.getValue(player),
+        )
+        assertNull(inspectedState.pendingRoomInspection)
+        assertNotNull(inspectedState.revealedRoomCard(player, GridCoord(0, 0)))
+    }
+
+    @Test
+    fun roomInspectionRejectsSelectedPiecesThePlayerDoesNotHave() {
+        val state = HauntedGameState.create(2)
+        val player = state.players.first()
+        val selectedState = state.selectHallway(player, "H_0_0")
+
+        // Only two FOUR pieces exist in the starting supply.
+        assertFailsWith<IllegalArgumentException> {
+            selectedState.inspectRoom(
+                player,
+                GridCoord(0, 0),
+                listOf(PieceStrength.FOUR, PieceStrength.FOUR, PieceStrength.FOUR),
+            )
+        }
+        assertEquals(state.pieceSupplies, selectedState.pieceSupplies)
+        assertEquals(state.hallways, selectedState.hallways)
+        assertEquals(PendingRoomInspection(player, "H_0_0"), selectedState.pendingRoomInspection)
+    }
+
+    @Test
     fun placePieceRejectsPlayersAndHallwaysOutsideTheGame() {
         val state = HauntedGameState.create(2)
 

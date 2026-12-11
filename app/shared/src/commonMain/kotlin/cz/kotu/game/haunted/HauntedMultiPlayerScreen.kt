@@ -140,7 +140,9 @@ fun HauntedMultiPlayerScreen(
                     onSelectHallway = { hallwayId ->
                         viewModel.selectHallway(player.id, hallwayId)
                     },
-                    onInspectRoom = { room -> viewModel.inspectRoom(player.id, room) },
+                    onInspectRoom = { room, selectedPieces ->
+                        viewModel.inspectRoom(player.id, room, selectedPieces)
+                    },
                 )
             }
         } else {
@@ -163,7 +165,9 @@ fun HauntedMultiPlayerScreen(
                     game.state,
                     playerColors,
                     onSelectHallway = { hallwayId -> viewModel.selectHallway(selectedPlayer.id, hallwayId) },
-                    onInspectRoom = { room -> viewModel.inspectRoom(selectedPlayer.id, room) },
+                    onInspectRoom = { room, selectedPieces ->
+                        viewModel.inspectRoom(selectedPlayer.id, room, selectedPieces)
+                    },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -177,7 +181,7 @@ private fun HauntedPlayerPanel(
     gameState: HauntedGameState,
     playerColors: Map<HauntedPlayerId, Color>,
     onSelectHallway: (String) -> Unit,
-    onInspectRoom: (GridCoord) -> Unit,
+    onInspectRoom: (GridCoord, List<PieceStrength>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pieceSupply = gameState.pieceSupplies.getValue(player.id)
@@ -194,8 +198,9 @@ private fun HauntedPlayerPanel(
                 text = stringResource(Res.string.haunted_player_screen_title, player.displayName),
                 style = MaterialTheme.typography.titleLarge,
             )
-            // Selection is local to this panel and does not affect placement yet;
-            // it resets whenever this player's supply changes (e.g. a piece is placed).
+            // Selected pieces are placed when the room inspection is committed;
+            // the selection resets whenever this player's supply changes
+            // (e.g. after a successful placement).
             var selectedPieceIndexes by remember(player.id, pieceSupply) {
                 mutableStateOf(emptySet<Int>())
             }
@@ -243,7 +248,12 @@ private fun HauntedPlayerPanel(
                         playerId = player.id,
                         playerColors = playerColors,
                         onSelectHallway = onSelectHallway,
-                        onInspectRoom = onInspectRoom,
+                        onInspectRoom = { room ->
+                            onInspectRoom(
+                                room,
+                                selectedPieceIndexes.sorted().map { pieceSupply[it] },
+                            )
+                        },
                         modifier = Modifier.size(boardSize),
                     )
                     HauntedRoomCardBoard(
