@@ -21,10 +21,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HauntedGameState
+import cz.kotu.game.haunted.model.HauntedPlayerId
 import cz.kotu.game.haunted.model.PieceStrength
 import cz.kotu.gamearena.AppComponent
 import cz.kotu.tools.SideBySideScreens
@@ -56,6 +58,7 @@ fun HauntedMultiPlayerScreen(
     val game = viewModel.game
     val selectedPlayerId = viewModel.selectedPlayerId
     val selectedPlayer = game.players.first { it.id == selectedPlayerId }
+    val playerColors = game.players.associate { it.id to it.color.color }
 
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
@@ -119,7 +122,7 @@ fun HauntedMultiPlayerScreen(
                 modifier = Modifier.weight(1f),
             ) { player ->
                 HauntedPlayerPanel(
-                    player, game.state,
+                    player, game.state, playerColors,
                     onSelectHallway = { hallwayId ->
                         viewModel.selectHallway(player.id, hallwayId)
                     },
@@ -144,6 +147,7 @@ fun HauntedMultiPlayerScreen(
                 HauntedPlayerPanel(
                     selectedPlayer,
                     game.state,
+                    playerColors,
                     onSelectHallway = { hallwayId -> viewModel.selectHallway(selectedPlayer.id, hallwayId) },
                     onInspectRoom = { room -> viewModel.inspectRoom(selectedPlayer.id, room) },
                     modifier = Modifier.weight(1f),
@@ -157,6 +161,7 @@ fun HauntedMultiPlayerScreen(
 private fun HauntedPlayerPanel(
     player: HauntedLocalPlayer,
     gameState: HauntedGameState,
+    playerColors: Map<HauntedPlayerId, Color>,
     onSelectHallway: (String) -> Unit,
     onInspectRoom: (GridCoord) -> Unit,
     modifier: Modifier = Modifier,
@@ -196,6 +201,7 @@ private fun HauntedPlayerPanel(
                     HauntedBoard(
                         gameState = gameState,
                         playerId = player.id,
+                        playerColors = playerColors,
                         onSelectHallway = onSelectHallway,
                         onInspectRoom = onInspectRoom,
                         modifier = Modifier.size(boardSize),

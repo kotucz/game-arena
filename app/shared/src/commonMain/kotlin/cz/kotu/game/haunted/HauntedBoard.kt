@@ -46,6 +46,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun HauntedBoard(
     gameState: HauntedGameState,
     playerId: HauntedPlayerId,
+    playerColors: Map<HauntedPlayerId, Color>,
     onSelectHallway: (String) -> Unit,
     onInspectRoom: (GridCoord) -> Unit,
     modifier: Modifier = Modifier,
@@ -91,7 +92,7 @@ internal fun HauntedBoard(
                         HallwayCorridor(
                             hallway = hallway,
                             color = color,
-                            pieceColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            pieceColors = pieceColors(hallway, playerColors),
                             canSelect = canSelectHallway && !hallway.isBlocked,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
@@ -113,7 +114,7 @@ internal fun HauntedBoard(
                         HallwayCorridor(
                             hallway = hallway,
                             color = color,
-                            pieceColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            pieceColors = pieceColors(hallway, playerColors),
                             canSelect = canSelectHallway && !hallway.isBlocked,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
@@ -215,7 +216,7 @@ private fun HallwayCorridor(
     hallway: HallwaySlot,
     modifier: Modifier,
     color: Color,
-    pieceColor: Color,
+    pieceColors: List<Color>,
     canSelect: Boolean,
     actionLabel: String,
     onClick: () -> Unit,
@@ -232,16 +233,18 @@ private fun HallwayCorridor(
         contentAlignment = Alignment.Center,
     ) {
         if (hallway.pieces.isNotEmpty()) {
-            val pieceLabels = hallway.pieces.map { it.strength.value.toString() }
+            val pieceLabels = hallway.pieces.mapIndexed { index, piece ->
+                piece.strength.value.toString() to pieceColors[index]
+            }
             if (hallway.orientation == HallwayOrientation.HORIZONTAL) {
                 Row {
-                    pieceLabels.forEach { label ->
+                    pieceLabels.forEach { (label, pieceColor) ->
                         Text(label, color = pieceColor, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             } else {
                 Column {
-                    pieceLabels.forEach { label ->
+                    pieceLabels.forEach { (label, pieceColor) ->
                         Text(label, color = pieceColor, style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -249,5 +252,10 @@ private fun HallwayCorridor(
         }
     }
 }
+
+private fun pieceColors(
+    hallway: HallwaySlot,
+    playerColors: Map<HauntedPlayerId, Color>,
+): List<Color> = hallway.pieces.map { piece -> playerColors.getValue(piece.ownerId) }
 
 private const val CORRIDOR_WEIGHT = 0.18f

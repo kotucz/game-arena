@@ -3,6 +3,7 @@ package cz.kotu.game.haunted
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HauntedGameState
@@ -11,8 +12,20 @@ import me.tatarka.inject.annotations.Inject
 
 internal data class HauntedLocalPlayer(
     val id: HauntedPlayerId,
+    val color: HauntedPlayerColor,
+) {
+    val displayName: String get() = "${color.displayName} player"
+}
+
+internal enum class HauntedPlayerColor(
     val displayName: String,
-)
+    val color: Color,
+) {
+    RED("Red", Color(0xFFD32F2F)),
+    BLUE("Blue", Color(0xFF1976D2)),
+    GREEN("Green", Color(0xFF388E3C)),
+    YELLOW("Yellow", Color(0xFFC49000)),
+}
 
 internal data class LocalHauntedGame(
     val generation: Int,
@@ -61,7 +74,7 @@ private fun createLocalGame(generation: Int, playerCount: Int): LocalHauntedGame
         generation = generation,
         state = state,
         players = state.players.mapIndexed { index, id ->
-            HauntedLocalPlayer(id, "Player ${index + 1}")
+            HauntedLocalPlayer(id, HauntedPlayerColor.entries[index])
         },
     )
 }
