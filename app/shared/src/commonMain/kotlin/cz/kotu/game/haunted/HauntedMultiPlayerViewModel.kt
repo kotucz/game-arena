@@ -42,8 +42,8 @@ class HauntedMultiPlayerViewModel : ViewModel() {
         selectedPlayerId = playerId
     }
 
-    fun placePiece(playerId: HauntedPlayerId, hallwayId: String) {
-        game = game.copy(state = game.state.placePiece(playerId, hallwayId))
+    fun selectHallway(playerId: HauntedPlayerId, hallwayId: String) {
+        game = game.copy(state = game.state.selectHallway(playerId, hallwayId))
     }
 
     fun inspectRoom(playerId: HauntedPlayerId, room: GridCoord) {

@@ -208,30 +208,20 @@ data class HauntedGameState private constructor(
     private val revealedRoomCardsByPlayer: Map<HauntedPlayerId, Map<GridCoord, RoomCard>>,
     val pendingRoomInspection: PendingRoomInspection? = null,
 ) {
-    fun placePiece(playerId: HauntedPlayerId, hallwayId: String): HauntedGameState {
+    fun selectHallway(playerId: HauntedPlayerId, hallwayId: String): HauntedGameState {
         require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
-        require(pendingRoomInspection == null) { "Inspect an adjacent room before placing another piece." }
+        val pendingInspection = pendingRoomInspection
+        require(pendingInspection == null || pendingInspection.playerId == playerId) {
+            "Only the player choosing a room can change the selected hallway."
+        }
         val hallway = hallways.firstOrNull { it.id == hallwayId }
             ?: throw IllegalArgumentException("Unknown hallway: $hallwayId")
-        require(!hallway.isBlocked) { "Cannot place a piece in a blocked hallway: $hallwayId" }
+        require(!hallway.isBlocked) { "Cannot select a blocked hallway: $hallwayId" }
 
         val supply = pieceSupplies[playerId].orEmpty()
-        val strength = supply.firstOrNull()
-            ?: throw IllegalArgumentException("Player has no pieces left: ${playerId.value}")
-        val pieceNumber = hallways.sumOf { slot -> slot.pieces.count { it.ownerId == playerId } } + 1
-        val piece = PlacedPiece(
-            id = "haunted-piece-${playerId.value}-$pieceNumber",
-            ownerId = playerId,
-            strength = strength,
-        )
+        require(supply.isNotEmpty()) { "Player has no pieces left: ${playerId.value}" }
 
-        return copy(
-            pieceSupplies = pieceSupplies + (playerId to supply.drop(1)),
-            hallways = hallways.map { slot ->
-                if (slot.id == hallwayId) slot.copy(pieces = slot.pieces + piece) else slot
-            },
-            pendingRoomInspection = PendingRoomInspection(playerId, hallwayId),
-        )
+        return copy(pendingRoomInspection = PendingRoomInspection(playerId, hallwayId))
     }
 
     fun inspectRoom(playerId: HauntedPlayerId, room: GridCoord): HauntedGameState {
@@ -246,10 +236,23 @@ data class HauntedGameState private constructor(
             "Room (${room.row}, ${room.col}) is not adjacent to hallway ${hallway.id}."
         }
 
+        val supply = pieceSupplies[playerId].orEmpty()
+        val strength = supply.firstOrNull()
+            ?: throw IllegalArgumentException("Player has no pieces left: ${playerId.value}")
+        val pieceNumber = hallways.sumOf { slot -> slot.pieces.count { it.ownerId == playerId } } + 1
+        val piece = PlacedPiece(
+            id = "haunted-piece-${playerId.value}-$pieceNumber",
+            ownerId = playerId,
+            strength = strength,
+        )
         val roomCard = roomCardsByRoom.getValue(room)
         val playerRevealedCards = revealedRoomCardsByPlayer.getValue(playerId)
 
         return copy(
+            pieceSupplies = pieceSupplies + (playerId to supply.drop(1)),
+            hallways = hallways.map { slot ->
+                if (slot.id == hallway.id) slot.copy(pieces = slot.pieces + piece) else slot
+            },
             revealedRoomCardsByPlayer = revealedRoomCardsByPlayer +
                     (playerId to (playerRevealedCards + (room to roomCard))),
             pendingRoomInspection = null,

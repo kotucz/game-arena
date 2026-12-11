@@ -39,13 +39,14 @@ import gamearena.app.shared.generated.resources.haunted_place_piece
 import gamearena.app.shared.generated.resources.haunted_room_card
 import gamearena.app.shared.generated.resources.haunted_room_content
 import gamearena.app.shared.generated.resources.haunted_room_find_from
+import gamearena.app.shared.generated.resources.haunted_select_hallway
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun HauntedBoard(
     gameState: HauntedGameState,
     playerId: HauntedPlayerId,
-    onPlacePiece: (String) -> Unit,
+    onSelectHallway: (String) -> Unit,
     onInspectRoom: (GridCoord) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -59,8 +60,11 @@ internal fun HauntedBoard(
         ?.let { pending -> gameState.hallways.first { it.id == pending.hallwayId }.adjacentRooms.toList().toSet() }
         .orEmpty()
     val inspectRoomLabel = stringResource(Res.string.haunted_inspect_room)
-    val placePieceEnabled = hasPieces && pendingInspection == null
-    val placePieceLabel = stringResource(Res.string.haunted_place_piece)
+    val canSelectHallway = hasPieces && (pendingInspection == null || pendingInspection.playerId == playerId)
+    val hallwayActionLabel = stringResource(
+        if (pendingInspection?.playerId == playerId) Res.string.haunted_select_hallway
+        else Res.string.haunted_place_piece,
+    )
 
     Column(modifier = modifier) {
         for (row in 0 until GridCoord.GRID_SIZE) {
@@ -80,6 +84,7 @@ internal fun HauntedBoard(
                         val hallway = hallways.getValue(Triple(HallwayOrientation.VERTICAL, row, col))
                         val color = when {
                             hallway.isBlocked -> MaterialTheme.colorScheme.errorContainer
+                            hallway.id == pendingInspection?.hallwayId -> MaterialTheme.colorScheme.primaryContainer
                             hallway.pieces.isNotEmpty() -> MaterialTheme.colorScheme.secondaryContainer
                             else -> corridorColor
                         }
@@ -87,9 +92,9 @@ internal fun HauntedBoard(
                             hallway = hallway,
                             color = color,
                             pieceColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            canPlacePiece = placePieceEnabled && !hallway.isBlocked,
-                            placePieceLabel = placePieceLabel,
-                            onClick = { onPlacePiece(hallway.id) },
+                            canSelect = canSelectHallway && !hallway.isBlocked,
+                            actionLabel = hallwayActionLabel,
+                            onClick = { onSelectHallway(hallway.id) },
                             modifier = Modifier.weight(CORRIDOR_WEIGHT).fillMaxHeight(),
                         )
                     }
@@ -101,6 +106,7 @@ internal fun HauntedBoard(
                         val hallway = hallways.getValue(Triple(HallwayOrientation.HORIZONTAL, row, col))
                         val color = when {
                             hallway.isBlocked -> MaterialTheme.colorScheme.errorContainer
+                            hallway.id == pendingInspection?.hallwayId -> MaterialTheme.colorScheme.primaryContainer
                             hallway.pieces.isNotEmpty() -> MaterialTheme.colorScheme.secondaryContainer
                             else -> corridorColor
                         }
@@ -108,9 +114,9 @@ internal fun HauntedBoard(
                             hallway = hallway,
                             color = color,
                             pieceColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            canPlacePiece = placePieceEnabled && !hallway.isBlocked,
-                            placePieceLabel = placePieceLabel,
-                            onClick = { onPlacePiece(hallway.id) },
+                            canSelect = canSelectHallway && !hallway.isBlocked,
+                            actionLabel = hallwayActionLabel,
+                            onClick = { onSelectHallway(hallway.id) },
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                         if (col < GridCoord.GRID_SIZE - 1) {
@@ -210,16 +216,16 @@ private fun HallwayCorridor(
     modifier: Modifier,
     color: Color,
     pieceColor: Color,
-    canPlacePiece: Boolean,
-    placePieceLabel: String,
+    canSelect: Boolean,
+    actionLabel: String,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = modifier
             .background(color)
             .clickable(
-                enabled = canPlacePiece,
-                onClickLabel = placePieceLabel,
+                enabled = canSelect,
+                onClickLabel = actionLabel,
                 role = Role.Button,
                 onClick = onClick,
             ),

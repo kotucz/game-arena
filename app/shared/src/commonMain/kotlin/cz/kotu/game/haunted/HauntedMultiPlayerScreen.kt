@@ -120,8 +120,8 @@ fun HauntedMultiPlayerScreen(
             ) { player ->
                 HauntedPlayerPanel(
                     player, game.state,
-                    onPlacePiece = { hallwayId ->
-                        viewModel.placePiece(player.id, hallwayId)
+                    onSelectHallway = { hallwayId ->
+                        viewModel.selectHallway(player.id, hallwayId)
                     },
                     onInspectRoom = { room -> viewModel.inspectRoom(player.id, room) },
                 )
@@ -144,7 +144,7 @@ fun HauntedMultiPlayerScreen(
                 HauntedPlayerPanel(
                     selectedPlayer,
                     game.state,
-                    onPlacePiece = { hallwayId -> viewModel.placePiece(selectedPlayer.id, hallwayId) },
+                    onSelectHallway = { hallwayId -> viewModel.selectHallway(selectedPlayer.id, hallwayId) },
                     onInspectRoom = { room -> viewModel.inspectRoom(selectedPlayer.id, room) },
                     modifier = Modifier.weight(1f),
                 )
@@ -157,7 +157,7 @@ fun HauntedMultiPlayerScreen(
 private fun HauntedPlayerPanel(
     player: HauntedLocalPlayer,
     gameState: HauntedGameState,
-    onPlacePiece: (String) -> Unit,
+    onSelectHallway: (String) -> Unit,
     onInspectRoom: (GridCoord) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -196,7 +196,7 @@ private fun HauntedPlayerPanel(
                     HauntedBoard(
                         gameState = gameState,
                         playerId = player.id,
-                        onPlacePiece = onPlacePiece,
+                        onSelectHallway = onSelectHallway,
                         onInspectRoom = onInspectRoom,
                         modifier = Modifier.size(boardSize),
                     )

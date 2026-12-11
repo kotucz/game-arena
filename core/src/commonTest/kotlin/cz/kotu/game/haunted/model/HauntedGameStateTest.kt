@@ -101,7 +101,7 @@ class HauntedGameStateTest {
     }
 
     @Test
-    fun placePieceUsesTheFirstAvailableStrengthAndUpdatesOnlyThatPlayer() {
+    fun roomSelectionUsesTheFirstAvailableStrengthAndUpdatesOnlyThatPlayer() {
         val initialState = HauntedGameState.create(2)
         val player = initialState.players.first()
         val otherPlayer = initialState.players.last()
@@ -109,9 +109,9 @@ class HauntedGameStateTest {
         val placedStrengths = mutableListOf<PieceStrength>()
 
         repeat(9) {
-            state = state.placePiece(player, "H_0_0")
-            placedStrengths += state.hallways.first { it.id == "H_0_0" }.pieces.last().strength
+            state = state.selectHallway(player, "H_0_0")
             state = state.inspectRoom(player, GridCoord(0, 0))
+            placedStrengths += state.hallways.first { it.id == "H_0_0" }.pieces.last().strength
         }
 
         assertEquals(
@@ -136,7 +136,7 @@ class HauntedGameStateTest {
         assertEquals(9, state.pieceSupplies.getValue(otherPlayer).size)
 
         assertFailsWith<IllegalArgumentException> {
-            state.placePiece(player, "H_0_0")
+            state.selectHallway(player, "H_0_0")
         }
     }
 
@@ -145,41 +145,47 @@ class HauntedGameStateTest {
         val state = HauntedGameState.create(2)
 
         assertFailsWith<IllegalArgumentException> {
-            state.placePiece(HauntedPlayerId("unknown"), "H_0_0")
+            state.selectHallway(HauntedPlayerId("unknown"), "H_0_0")
         }
         assertFailsWith<IllegalArgumentException> {
-            state.placePiece(state.players.first(), "unknown")
+            state.selectHallway(state.players.first(), "unknown")
         }
     }
 
     @Test
-    fun placementRequiresThePlayerToInspectAnAdjacentRoomBeforeTheNextPiece() {
+    fun selectingHallwayDoesNotCommitUntilRoomSelectionAndCanBeChanged() {
         val state = HauntedGameState.create(2)
         val player = state.players.first()
         val otherPlayer = state.players.last()
-        val hallwayId = "H_0_0"
-        val hallway = state.hallways.first { it.id == hallwayId }
-        val room = hallway.adjacentRooms.first
-        val placedState = state.placePiece(player, hallwayId)
+        val selectedState = state.selectHallway(player, "H_0_0")
 
-        assertEquals(PendingRoomInspection(player, hallwayId), placedState.pendingRoomInspection)
+        assertEquals(PendingRoomInspection(player, "H_0_0"), selectedState.pendingRoomInspection)
+        assertEquals(state.pieceSupplies, selectedState.pieceSupplies)
+        assertEquals(state.hallways, selectedState.hallways)
         assertFailsWith<IllegalArgumentException> {
-            placedState.placePiece(player, hallwayId)
+            selectedState.selectHallway(otherPlayer, "H_0_0")
         }
         assertFailsWith<IllegalArgumentException> {
-            placedState.inspectRoom(otherPlayer, room)
+            selectedState.inspectRoom(otherPlayer, GridCoord(0, 0))
         }
         assertFailsWith<IllegalArgumentException> {
-            placedState.inspectRoom(player, GridCoord(0, 1))
+            selectedState.inspectRoom(player, GridCoord(0, 1))
         }
 
-        val inspectedState = placedState.inspectRoom(player, room)
+        val changedSelection = selectedState.selectHallway(player, "V_1_0")
+        assertEquals(PendingRoomInspection(player, "V_1_0"), changedSelection.pendingRoomInspection)
+        assertEquals(state.pieceSupplies, changedSelection.pieceSupplies)
+        assertEquals(state.hallways, changedSelection.hallways)
+        val inspectedState = changedSelection.inspectRoom(player, GridCoord(1, 0))
 
         assertNull(inspectedState.pendingRoomInspection)
-        assertNotNull(inspectedState.revealedRoomCard(player, room))
-        assertNull(inspectedState.revealedRoomCard(otherPlayer, room))
+        assertNotNull(inspectedState.revealedRoomCard(player, GridCoord(1, 0)))
+        assertNull(inspectedState.revealedRoomCard(otherPlayer, GridCoord(1, 0)))
+        assertEquals(8, inspectedState.pieceSupplies.getValue(player).size)
+        assertEquals(emptyList(), inspectedState.hallways.first { it.id == "H_0_0" }.pieces)
+        assertEquals(1, inspectedState.hallways.first { it.id == "V_1_0" }.pieces.size)
         assertFailsWith<IllegalArgumentException> {
-            inspectedState.inspectRoom(player, room)
+            inspectedState.inspectRoom(player, GridCoord(1, 0))
         }
     }
 
@@ -189,7 +195,7 @@ class HauntedGameStateTest {
         val player = initialState.players.first()
         val otherPlayer = initialState.players.last()
         val sourceRoom = GridCoord(1, 3)
-        val inspectedState = initialState.placePiece(player, "H_0_3").inspectRoom(player, sourceRoom)
+        val inspectedState = initialState.selectHallway(player, "H_0_3").inspectRoom(player, sourceRoom)
         val card = inspectedState.revealedRoomCard(player, sourceRoom)!!
         val targetRoom = card.pointer.targetFrom(sourceRoom)
 
@@ -278,7 +284,7 @@ class HauntedGameStateTest {
         GridCoord.all.forEachIndexed { index, room ->
             val player = state.players[index % state.players.size]
             val hallway = state.hallways.first { room in it.adjacentRooms.toList() }
-            state = state.placePiece(player, hallway.id).inspectRoom(player, room)
+            state = state.selectHallway(player, hallway.id).inspectRoom(player, room)
             revealedCards[room] = state.revealedRoomCard(player, room)!!
         }
 
