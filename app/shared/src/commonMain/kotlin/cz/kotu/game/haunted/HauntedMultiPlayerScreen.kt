@@ -1,14 +1,18 @@
 package cz.kotu.game.haunted
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -18,10 +22,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.kotu.game.haunted.model.GridCoord
@@ -40,9 +52,11 @@ import gamearena.app.shared.generated.resources.haunted_inspection_prompt
 import gamearena.app.shared.generated.resources.haunted_inspection_waiting
 import gamearena.app.shared.generated.resources.haunted_local_title
 import gamearena.app.shared.generated.resources.haunted_new_game
+import gamearena.app.shared.generated.resources.haunted_no_pieces_remaining
 import gamearena.app.shared.generated.resources.haunted_piece_supply
 import gamearena.app.shared.generated.resources.haunted_player_count
 import gamearena.app.shared.generated.resources.haunted_player_screen_title
+import gamearena.app.shared.generated.resources.haunted_supply_piece_accessibility
 import gamearena.app.shared.generated.resources.haunted_viewing_as
 import org.jetbrains.compose.resources.stringResource
 
@@ -180,15 +194,41 @@ private fun HauntedPlayerPanel(
                 text = stringResource(Res.string.haunted_player_screen_title, player.displayName),
                 style = MaterialTheme.typography.titleLarge,
             )
+            // Selection is local to this panel and does not affect placement yet;
+            // it resets whenever this player's supply changes (e.g. a piece is placed).
+            var selectedPieceIndexes by remember(player.id, pieceSupply) {
+                mutableStateOf(emptySet<Int>())
+            }
             Text(
-                text = stringResource(
-                    Res.string.haunted_piece_supply,
-                    pieceSupply.count { it == PieceStrength.ONE },
-                    pieceSupply.count { it == PieceStrength.TWO },
-                    pieceSupply.count { it == PieceStrength.FOUR },
-                ),
+                text = stringResource(Res.string.haunted_piece_supply),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            if (pieceSupply.isEmpty()) {
+                Text(
+                    text = stringResource(Res.string.haunted_no_pieces_remaining),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    pieceSupply.forEachIndexed { index, piece ->
+                        HauntedSupplyPiece(
+                            piece = piece,
+                            selected = index in selectedPieceIndexes,
+                            onSelectedChange = { selected ->
+                                selectedPieceIndexes = if (selected) {
+                                    selectedPieceIndexes + index
+                                } else {
+                                    selectedPieceIndexes - index
+                                }
+                            },
+                        )
+                    }
+                }
+            }
             BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth().weight(1f),
             ) {
@@ -224,5 +264,49 @@ private fun HauntedPlayerPanel(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+    }
+}
+
+@Composable
+private fun HauntedSupplyPiece(
+    piece: PieceStrength,
+    selected: Boolean,
+    onSelectedChange: (Boolean) -> Unit,
+) {
+    val contentDescription = stringResource(
+        Res.string.haunted_supply_piece_accessibility,
+        piece.value,
+    )
+    Surface(
+        modifier = Modifier
+            .toggleable(
+                value = selected,
+                role = Role.Checkbox,
+                onValueChange = onSelectedChange,
+            )
+            .semantics {
+                this.contentDescription = contentDescription
+            },
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outline
+            },
+        ),
+    ) {
+        Text(
+            text = piece.value.toString(),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
