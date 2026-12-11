@@ -125,6 +125,11 @@ data class RoomCard(
     }
 }
 
+data class KnownRoomFind(
+    val sourceRoom: GridCoord,
+    val find: RoomCardFind,
+)
+
 data class PendingRoomInspection(
     val playerId: HauntedPlayerId,
     val hallwayId: String,
@@ -254,6 +259,16 @@ data class HauntedGameState private constructor(
     fun revealedRoomCard(playerId: HauntedPlayerId, room: GridCoord): RoomCard? {
         require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
         return revealedRoomCardsByPlayer.getValue(playerId)[room]
+    }
+
+    fun knownRoomFinds(playerId: HauntedPlayerId, room: GridCoord): List<KnownRoomFind> {
+        require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
+        val playerRevealedCards = revealedRoomCardsByPlayer.getValue(playerId)
+        return rooms.mapNotNull { sourceRoom ->
+            playerRevealedCards[sourceRoom]
+                ?.takeIf { it.pointer.targetFrom(sourceRoom) == room }
+                ?.let { KnownRoomFind(sourceRoom, it.find) }
+        }
     }
 
     companion object {

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,7 @@ import cz.kotu.game.haunted.model.HallwayOrientation
 import cz.kotu.game.haunted.model.HallwaySlot
 import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerId
+import cz.kotu.game.haunted.model.KnownRoomFind
 import cz.kotu.game.haunted.model.RoomCard
 import cz.kotu.game.haunted.model.RoomCardFind
 import cz.kotu.game.haunted.model.RoomCardPointer
@@ -35,6 +37,8 @@ import gamearena.app.shared.generated.resources.haunted_gem
 import gamearena.app.shared.generated.resources.haunted_inspect_room
 import gamearena.app.shared.generated.resources.haunted_place_piece
 import gamearena.app.shared.generated.resources.haunted_room_card
+import gamearena.app.shared.generated.resources.haunted_room_content
+import gamearena.app.shared.generated.resources.haunted_room_find_from
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -66,6 +70,7 @@ internal fun HauntedBoard(
                     HauntedRoom(
                         room = room,
                         roomCard = gameState.revealedRoomCard(playerId, room),
+                        knownFinds = gameState.knownRoomFinds(playerId, room),
                         canInspect = room in inspectableRooms,
                         inspectRoomLabel = inspectRoomLabel,
                         onInspectRoom = { onInspectRoom(room) },
@@ -122,6 +127,7 @@ internal fun HauntedBoard(
 private fun HauntedRoom(
     room: GridCoord,
     roomCard: RoomCard?,
+    knownFinds: List<KnownRoomFind>,
     canInspect: Boolean,
     inspectRoomLabel: String,
     onInspectRoom: () -> Unit,
@@ -161,6 +167,38 @@ private fun HauntedRoom(
                     text = stringResource(Res.string.haunted_room_card, card.id),
                     style = MaterialTheme.typography.labelSmall,
                 )
+            }
+            if (knownFinds.isNotEmpty()) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = stringResource(Res.string.haunted_room_content),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    knownFinds.forEach { knownFind ->
+                        val findLabel = stringResource(
+                            when (knownFind.find) {
+                                RoomCardFind.GEM -> Res.string.haunted_gem
+                                RoomCardFind.CURSE -> Res.string.haunted_curse
+                            },
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RoomCardFindIcon(
+                                find = knownFind.find,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = stringResource(
+                                    Res.string.haunted_room_find_from,
+                                    findLabel,
+                                    knownFind.sourceRoom.row + 1,
+                                    knownFind.sourceRoom.col + 1,
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

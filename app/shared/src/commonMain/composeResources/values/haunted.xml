@@ -19,4 +19,6 @@
     <string name="haunted_room_card_revealed_accessibility">Set %1$s, %2$s: pointer inspected, %3$s</string>
     <string name="haunted_gem">Gem</string>
     <string name="haunted_curse">Curse</string>
+    <string name="haunted_room_content">Known content</string>
+    <string name="haunted_room_find_from">%1$s from %2$d,%3$d</string>
 </resources>

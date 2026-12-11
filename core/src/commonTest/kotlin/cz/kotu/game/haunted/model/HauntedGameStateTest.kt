@@ -184,6 +184,25 @@ class HauntedGameStateTest {
     }
 
     @Test
+    fun inspectedRoomCardRevealsItsFindAtItsTargetRoomOnlyToThatPlayer() {
+        val initialState = HauntedGameState.create(2, Random(42))
+        val player = initialState.players.first()
+        val otherPlayer = initialState.players.last()
+        val sourceRoom = GridCoord(1, 3)
+        val inspectedState = initialState.placePiece(player, "H_0_3").inspectRoom(player, sourceRoom)
+        val card = inspectedState.revealedRoomCard(player, sourceRoom)!!
+        val targetRoom = card.pointer.targetFrom(sourceRoom)
+
+        assertEquals(
+            listOf(KnownRoomFind(sourceRoom, card.find)),
+            inspectedState.knownRoomFinds(player, targetRoom),
+        )
+        assertEquals(emptyList(), inspectedState.knownRoomFinds(otherPlayer, targetRoom))
+        assertNull(inspectedState.revealedRoomCard(player, targetRoom))
+        assertEquals(emptyList(), initialState.knownRoomFinds(player, targetRoom))
+    }
+
+    @Test
     fun randomizedRoomCardsAreUniqueAndRepeatableWithTheSameSeed() {
         val randomSeed = 42
         val firstGame = inspectEveryRoom(HauntedGameState.create(2, Random(randomSeed)))
