@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HallwayOrientation
@@ -239,13 +240,23 @@ private fun HallwayCorridor(
             if (hallway.orientation == HallwayOrientation.HORIZONTAL) {
                 Row {
                     pieceLabels.forEach { (label, pieceColor) ->
-                        Text(label, color = pieceColor, style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            label,
+                            color = pieceColor,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
                     }
                 }
             } else {
                 Column {
                     pieceLabels.forEach { (label, pieceColor) ->
-                        Text(label, color = pieceColor, style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            label,
+                            color = pieceColor,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
                     }
                 }
             }
