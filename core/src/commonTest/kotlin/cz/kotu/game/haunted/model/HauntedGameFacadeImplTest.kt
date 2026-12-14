@@ -1,5 +1,6 @@
 package cz.kotu.game.haunted.model
 
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
 import kotlin.test.Test
@@ -75,7 +76,12 @@ class HauntedGameFacadeImplTest {
         val player = facade.gameState.value.players.first()
         val adapter = HauntedPlayerGameAdapter(player, facade)
 
-        assertEquals(facade.gameState.value, adapter.gameState.value)
+        // The adapter exposes only the sanitized per-player view, never the
+        // full game state (which class carries the hidden room cards).
+        val viewState = adapter.viewState.first()
+        assertEquals(player, viewState.playerId)
+        assertEquals(adapter.initialViewState, viewState)
+        assertEquals(facade.gameState.value.toPlayerViewState(player), viewState)
         assertTrue(adapter.inspectRoom("H_0_0", GridCoord(0, 0), listOf(PieceStrength.TWO)).isSuccess)
 
         assertEquals(

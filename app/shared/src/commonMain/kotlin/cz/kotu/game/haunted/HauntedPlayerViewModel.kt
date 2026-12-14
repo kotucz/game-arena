@@ -6,10 +6,11 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.kotu.game.haunted.model.GridCoord
-import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerFacade
+import cz.kotu.game.haunted.model.HauntedPlayerViewState
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal class HauntedPlayerViewModel(
@@ -18,8 +19,12 @@ internal class HauntedPlayerViewModel(
 
     val playerId = gameFacade.playerId
 
-    // No per-player view DTO yet: the full game state is exposed as-is.
-    val gameState: StateFlow<HauntedGameState> = gameFacade.gameState
+    // Sanitized per-player view: hidden room cards and other players'
+    // knowledge never reach the UI.
+    val viewState: Flow<HauntedPlayerViewState> = gameFacade.viewState
+
+    /** Sanitized view before the first emission, for Compose collection. */
+    val initialViewState: HauntedPlayerViewState = gameFacade.initialViewState
 
     var actionInProgress by mutableStateOf(false)
         private set
@@ -55,9 +60,9 @@ internal class HauntedPlayerViewModel(
             errorMessage = "Select a hallway first."
             return
         }
-        val supply = gameState.value.pieceSupplies[playerId].orEmpty()
-        val selectedPieces = selectedPieceIndexes.sorted().mapNotNull { supply.getOrNull(it) }
         viewModelScope.launch {
+            val supply = viewState.first().mySupply
+            val selectedPieces = selectedPieceIndexes.sorted().mapNotNull { supply.getOrNull(it) }
             actionInProgress = true
             errorMessage = null
             gameFacade.inspectRoom(hallwayId, room, selectedPieces)

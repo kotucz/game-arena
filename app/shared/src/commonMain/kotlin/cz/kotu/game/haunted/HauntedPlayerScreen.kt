@@ -47,7 +47,7 @@ internal fun HauntedPlayerScreen(
     playerColors: Map<HauntedPlayerId, Color>,
     modifier: Modifier = Modifier,
 ) {
-    val gameState by playerViewModel.gameState.collectAsState()
+    val viewState by playerViewModel.viewState.collectAsState(initial = playerViewModel.initialViewState)
     // Placed pieces fly from the supply row to their hallway slot via Compose
     // shared elements (same approach as flying cards in Tricks): the supply
     // and board are each wrapped in AnimatedContent keyed on the game state,
@@ -82,7 +82,7 @@ internal fun HauntedPlayerScreen(
                     otherPlayers.forEach { otherPlayer ->
                         HauntedOtherPlayerSupply(
                             player = otherPlayer,
-                            supply = gameState.pieceSupplies[otherPlayer.id].orEmpty(),
+                            supply = viewState.supplyOf(otherPlayer.id),
                             color = playerColors[otherPlayer.id],
                         )
                     }
@@ -93,12 +93,12 @@ internal fun HauntedPlayerScreen(
                 )
                 key(playerViewModel) {
                     AnimatedContent(
-                        targetState = gameState,
+                        targetState = viewState,
                         transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
                         label = "haunted piece supply",
                     ) { phaseState ->
                         val supplyScope = this
-                        val phaseSupply = phaseState.pieceSupplies[player.id].orEmpty()
+                        val phaseSupply = phaseState.mySupply
                         if (phaseSupply.isEmpty()) {
                             Text(
                                 text = stringResource(Res.string.haunted_no_pieces_remaining),
@@ -111,7 +111,7 @@ internal fun HauntedPlayerScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 phaseSupply.forEachIndexed { index, piece ->
-                                    val token = hauntedSupplyPieceToken(phaseState, player.id, index)
+                                    val token = hauntedSupplyPieceToken(phaseState, index)
                                     key(token) {
                                         HauntedPiece(
                                             piece = piece,
@@ -145,13 +145,12 @@ internal fun HauntedPlayerScreen(
                     ) {
                         key(playerViewModel) {
                             AnimatedContent(
-                                targetState = gameState,
+                                targetState = viewState,
                                 transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
                                 label = "haunted board",
                             ) { phaseState ->
                                 HauntedBoard(
-                                    gameState = phaseState,
-                                    playerId = player.id,
+                                    viewState = phaseState,
                                     playerColors = playerColors,
                                     selectedHallwayId = playerViewModel.selectedHallwayId,
                                     onSelectHallway = playerViewModel::selectHallway,
@@ -163,8 +162,7 @@ internal fun HauntedPlayerScreen(
                             }
                         }
                         HauntedRoomCardBoard(
-                            gameState = gameState,
-                            playerId = player.id,
+                            viewState = viewState,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }

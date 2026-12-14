@@ -3,8 +3,8 @@ package cz.kotu.game.haunted
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerId
+import cz.kotu.game.haunted.model.HauntedPlayerViewState
 import cz.kotu.game.haunted.model.PieceStrength
 import cz.kotu.game.haunted.model.PlacedPiece
 
@@ -22,25 +22,25 @@ import cz.kotu.game.haunted.model.PlacedPiece
  * remove-first-occurrence supply semantics in `inspectRoom`.
  */
 internal fun hauntedSupplyPieceToken(
-    gameState: HauntedGameState,
-    playerId: HauntedPlayerId,
+    viewState: HauntedPlayerViewState,
     supplyIndex: Int,
 ): String {
-    val supply = gameState.pieceSupplies[playerId].orEmpty()
+    val playerId = viewState.playerId
+    val supply = viewState.mySupply
     val strength = supply.getOrNull(supplyIndex)
         ?: return "haunted-supply-${playerId.value}-$supplyIndex"
     val remainingOrdinal = (0..supplyIndex).count { supply[it] == strength } - 1
-    val placedCount = gameState.hallways
+    val placedCount = viewState.hallways
         .flatMap { it.pieces }
         .count { it.ownerId == playerId && it.strength == strength }
     return hauntedPieceToken(playerId, strength, placedCount + remainingOrdinal)
 }
 
 internal fun hauntedPlacedPieceToken(
-    gameState: HauntedGameState,
+    viewState: HauntedPlayerViewState,
     piece: PlacedPiece,
 ): String {
-    val sameStrengthPlaced = gameState.hallways
+    val sameStrengthPlaced = viewState.hallways
         .flatMap { it.pieces }
         .filter { it.ownerId == piece.ownerId && it.strength == piece.strength }
         .sortedBy { hauntedPieceNumber(it.id) }

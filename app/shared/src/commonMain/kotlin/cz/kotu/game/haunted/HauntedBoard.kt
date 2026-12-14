@@ -27,8 +27,8 @@ import androidx.compose.ui.unit.dp
 import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HallwayOrientation
 import cz.kotu.game.haunted.model.HallwaySlot
-import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerId
+import cz.kotu.game.haunted.model.HauntedPlayerViewState
 import cz.kotu.game.haunted.model.KnownRoomFind
 import cz.kotu.game.haunted.model.PlacedPiece
 import cz.kotu.game.haunted.model.RoomCard
@@ -47,8 +47,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun HauntedBoard(
-    gameState: HauntedGameState,
-    playerId: HauntedPlayerId,
+    viewState: HauntedPlayerViewState,
     playerColors: Map<HauntedPlayerId, Color>,
     selectedHallwayId: String?,
     onSelectHallway: (String) -> Unit,
@@ -58,13 +57,13 @@ internal fun HauntedBoard(
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
     val corridorColor = MaterialTheme.colorScheme.tertiaryContainer
-    val rooms = gameState.rooms.associateBy { it.row to it.col }
-    val hallways = gameState.hallways.associateBy { Triple(it.orientation, it.row, it.col) }
-    val hasPieces = gameState.pieceSupplies[playerId].orEmpty().isNotEmpty()
+    val rooms = viewState.rooms.associateBy { it.row to it.col }
+    val hallways = viewState.hallways.associateBy { Triple(it.orientation, it.row, it.col) }
+    val hasPieces = viewState.mySupply.isNotEmpty()
     // Hallway selection is client-only (held by the player ViewModel); the
     // game only sees it when the room inspection commits the whole turn.
     val inspectableRooms = selectedHallwayId
-        ?.let { hallwayId -> gameState.hallways.firstOrNull { it.id == hallwayId } }
+        ?.let { hallwayId -> viewState.hallways.firstOrNull { it.id == hallwayId } }
         ?.adjacentRooms?.toList()?.toSet()
         .orEmpty()
     val inspectRoomLabel = stringResource(Res.string.haunted_inspect_room)
@@ -80,8 +79,8 @@ internal fun HauntedBoard(
                     val room = rooms.getValue(row to col)
                     HauntedRoom(
                         room = room,
-                        roomCard = gameState.revealedRoomCard(playerId, room),
-                        knownFinds = gameState.knownRoomFinds(playerId, room),
+                        roomCard = viewState.revealedRoomCard(room),
+                        knownFinds = viewState.knownRoomFinds(room),
                         canInspect = room in inspectableRooms,
                         inspectRoomLabel = inspectRoomLabel,
                         onInspectRoom = { onInspectRoom(room) },
@@ -102,7 +101,7 @@ internal fun HauntedBoard(
                             canSelect = hasPieces && !hallway.isBlocked,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
-                            gameState = gameState,
+                            viewState = viewState,
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                             modifier = Modifier.weight(CORRIDOR_WEIGHT).fillMaxHeight(),
@@ -127,7 +126,7 @@ internal fun HauntedBoard(
                             canSelect = hasPieces && !hallway.isBlocked,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
-                            gameState = gameState,
+                            viewState = viewState,
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -232,7 +231,7 @@ private fun HallwayCorridor(
     canSelect: Boolean,
     actionLabel: String,
     onClick: () -> Unit,
-    gameState: HauntedGameState,
+    viewState: HauntedPlayerViewState,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?,
 ) {
@@ -256,7 +255,7 @@ private fun HallwayCorridor(
                         HauntedPlacedPiece(
                             piece = piece,
                             ownerColor = playerColors.getValue(piece.ownerId),
-                            gameState = gameState,
+                            viewState = viewState,
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                         )
@@ -268,7 +267,7 @@ private fun HallwayCorridor(
                         HauntedPlacedPiece(
                             piece = piece,
                             ownerColor = playerColors.getValue(piece.ownerId),
-                            gameState = gameState,
+                            viewState = viewState,
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                         )
@@ -283,14 +282,14 @@ private fun HallwayCorridor(
 private fun HauntedPlacedPiece(
     piece: PlacedPiece,
     ownerColor: Color,
-    gameState: HauntedGameState,
+    viewState: HauntedPlayerViewState,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?,
 ) {
     val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
         with(sharedTransitionScope) {
             Modifier.sharedElement(
-                sharedContentState = rememberSharedContentState(hauntedPlacedPieceToken(gameState, piece)),
+                sharedContentState = rememberSharedContentState(hauntedPlacedPieceToken(viewState, piece)),
                 animatedVisibilityScope = animatedVisibilityScope,
                 boundsTransform = hauntedPieceBoundsTransform(),
             )

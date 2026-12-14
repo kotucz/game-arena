@@ -28,8 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import cz.kotu.game.haunted.model.HauntedGameState
-import cz.kotu.game.haunted.model.HauntedPlayerId
+import cz.kotu.game.haunted.model.HauntedPlayerViewState
 import cz.kotu.game.haunted.model.RoomCard
 import cz.kotu.game.haunted.model.RoomCardFind
 import cz.kotu.game.haunted.model.RoomCardPointer
@@ -45,16 +44,13 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun HauntedRoomCardBoard(
-    gameState: HauntedGameState,
-    playerId: HauntedPlayerId,
+    viewState: HauntedPlayerViewState,
     modifier: Modifier = Modifier,
 ) {
     val cardsBySet = RoomCard.all()
         .sortedWith(compareBy({ it.set.ordinal }, { it.pointer.ordinal }))
         .groupBy(RoomCard::set)
-    val revealedCardIds = gameState.rooms.mapNotNull { room ->
-        gameState.revealedRoomCard(playerId, room)?.id
-    }.toSet()
+    val revealedCardIds = viewState.revealedRoomCards.values.map { it.id }.toSet()
 
     Column(
         modifier = modifier,

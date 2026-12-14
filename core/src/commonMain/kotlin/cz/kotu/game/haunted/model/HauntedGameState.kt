@@ -1,11 +1,14 @@
 package cz.kotu.game.haunted.model
 
+import kotlinx.serialization.Serializable
 import kotlin.jvm.JvmInline
 import kotlin.random.Random
 
+@Serializable
 @JvmInline
 value class HauntedPlayerId(val value: String)
 
+@Serializable
 data class GridCoord(val row: Int, val col: Int) {
     init {
         require(row in 0..3 && col in 0..3) { "GridCoord out of 4x4 bounds: ($row, $col)" }
@@ -22,11 +25,13 @@ data class GridCoord(val row: Int, val col: Int) {
     }
 }
 
+@Serializable
 enum class HallwayOrientation {
     HORIZONTAL,
     VERTICAL,
 }
 
+@Serializable
 enum class PieceStrength(val value: Int) {
     ONE(1),
     TWO(2),
@@ -41,12 +46,14 @@ enum class PieceStrength(val value: Int) {
     }
 }
 
+@Serializable
 data class PlacedPiece(
     val id: String,
     val ownerId: HauntedPlayerId,
     val strength: PieceStrength,
 )
 
+@Serializable
 enum class RoomCardSet {
     A,
     B,
@@ -54,6 +61,7 @@ enum class RoomCardSet {
     D,
 }
 
+@Serializable
 enum class RoomCardPointer {
     DIAGONAL,
     QUADRANT,
@@ -93,11 +101,13 @@ enum class RoomCardPointer {
     }
 }
 
+@Serializable
 enum class RoomCardFind {
     GEM,
     CURSE,
 }
 
+@Serializable
 data class RoomCard(
     val set: RoomCardSet,
     val pointer: RoomCardPointer,
@@ -125,11 +135,13 @@ data class RoomCard(
     }
 }
 
+@Serializable
 data class KnownRoomFind(
     val sourceRoom: GridCoord,
     val find: RoomCardFind,
 )
 
+@Serializable
 data class HallwaySlot(
     val id: String,
     val orientation: HallwayOrientation,
