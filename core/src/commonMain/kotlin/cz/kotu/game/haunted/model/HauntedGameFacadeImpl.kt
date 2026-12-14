@@ -21,17 +21,13 @@ class HauntedGameFacadeImpl(
 
     private val mutex = Mutex()
 
-    override suspend fun selectHallway(playerId: HauntedPlayerId, hallwayId: String): Result<Unit> =
-        mutex.withLock {
-            update { state -> state.selectHallway(playerId, hallwayId) }
-        }
-
     override suspend fun inspectRoom(
         playerId: HauntedPlayerId,
+        hallwayId: String,
         room: GridCoord,
         selectedPieces: List<PieceStrength>,
     ): Result<Unit> = mutex.withLock {
-        update { state -> state.inspectRoom(playerId, room, selectedPieces) }
+        update { state -> state.inspectRoom(playerId, hallwayId, room, selectedPieces) }
     }
 
     private fun update(transform: (HauntedGameState) -> HauntedGameState): Result<Unit> = try {

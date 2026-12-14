@@ -130,11 +130,6 @@ data class KnownRoomFind(
     val find: RoomCardFind,
 )
 
-data class PendingRoomInspection(
-    val playerId: HauntedPlayerId,
-    val hallwayId: String,
-)
-
 data class HallwaySlot(
     val id: String,
     val orientation: HallwayOrientation,
@@ -206,39 +201,23 @@ data class HauntedGameState private constructor(
     val hallways: List<HallwaySlot>,
     private val roomCardsByRoom: Map<GridCoord, RoomCard>,
     private val revealedRoomCardsByPlayer: Map<HauntedPlayerId, Map<GridCoord, RoomCard>>,
-    val pendingRoomInspection: PendingRoomInspection? = null,
 ) {
-    fun selectHallway(playerId: HauntedPlayerId, hallwayId: String): HauntedGameState {
-        require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
-        val pendingInspection = pendingRoomInspection
-        require(pendingInspection == null || pendingInspection.playerId == playerId) {
-            "Only the player choosing a room can change the selected hallway."
-        }
-        val hallway = hallways.firstOrNull { it.id == hallwayId }
-            ?: throw IllegalArgumentException("Unknown hallway: $hallwayId")
-        require(!hallway.isBlocked) { "Cannot select a blocked hallway: $hallwayId" }
-
-        val supply = pieceSupplies[playerId].orEmpty()
-        require(supply.isNotEmpty()) { "Player has no pieces left: ${playerId.value}" }
-
-        return copy(pendingRoomInspection = PendingRoomInspection(playerId, hallwayId))
-    }
-
-    fun inspectRoom(playerId: HauntedPlayerId, room: GridCoord): HauntedGameState =
-        inspectRoom(playerId, room, emptyList())
-
+    /**
+     * One complete player turn: place [selectedPieces] in [hallwayId] and
+     * inspect adjacent [room]. Hallway/piece choices are made client-side; only this
+     * combined action crosses the client/game boundary, so no hallway
+     * selection is ever stored in the shared game state.
+     */
     fun inspectRoom(
         playerId: HauntedPlayerId,
+        hallwayId: String,
         room: GridCoord,
-        selectedPieces: List<PieceStrength>,
+        selectedPieces: List<PieceStrength> = emptyList(),
     ): HauntedGameState {
         require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
-        val pendingInspection = pendingRoomInspection
-            ?: throw IllegalArgumentException("There is no room inspection to complete.")
-        require(pendingInspection.playerId == playerId) {
-            "Only the player who placed the piece can inspect a room."
-        }
-        val hallway = hallways.first { it.id == pendingInspection.hallwayId }
+        val hallway = hallways.firstOrNull { it.id == hallwayId }
+            ?: throw IllegalArgumentException("Unknown hallway: $hallwayId")
+        require(!hallway.isBlocked) { "Cannot place pieces in a blocked hallway: $hallwayId" }
         require(room in hallway.adjacentRooms.toList()) {
             "Room (${room.row}, ${room.col}) is not adjacent to hallway ${hallway.id}."
         }
@@ -271,7 +250,6 @@ data class HauntedGameState private constructor(
             },
             revealedRoomCardsByPlayer = revealedRoomCardsByPlayer +
                     (playerId to (playerRevealedCards + (room to roomCard))),
-            pendingRoomInspection = null,
         )
     }
 

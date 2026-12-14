@@ -48,6 +48,7 @@ internal fun HauntedBoard(
     gameState: HauntedGameState,
     playerId: HauntedPlayerId,
     playerColors: Map<HauntedPlayerId, Color>,
+    selectedHallwayId: String?,
     onSelectHallway: (String) -> Unit,
     onInspectRoom: (GridCoord) -> Unit,
     modifier: Modifier = Modifier,
@@ -56,15 +57,15 @@ internal fun HauntedBoard(
     val rooms = gameState.rooms.associateBy { it.row to it.col }
     val hallways = gameState.hallways.associateBy { Triple(it.orientation, it.row, it.col) }
     val hasPieces = gameState.pieceSupplies[playerId].orEmpty().isNotEmpty()
-    val pendingInspection = gameState.pendingRoomInspection
-    val inspectableRooms = pendingInspection
-        ?.takeIf { it.playerId == playerId }
-        ?.let { pending -> gameState.hallways.first { it.id == pending.hallwayId }.adjacentRooms.toList().toSet() }
+    // Hallway selection is client-only (held by the player ViewModel); the
+    // game only sees it when the room inspection commits the whole turn.
+    val inspectableRooms = selectedHallwayId
+        ?.let { hallwayId -> gameState.hallways.firstOrNull { it.id == hallwayId } }
+        ?.adjacentRooms?.toList()?.toSet()
         .orEmpty()
     val inspectRoomLabel = stringResource(Res.string.haunted_inspect_room)
-    val canSelectHallway = hasPieces && (pendingInspection == null || pendingInspection.playerId == playerId)
     val hallwayActionLabel = stringResource(
-        if (pendingInspection?.playerId == playerId) Res.string.haunted_select_hallway
+        if (selectedHallwayId != null) Res.string.haunted_select_hallway
         else Res.string.haunted_place_piece,
     )
 
@@ -86,7 +87,7 @@ internal fun HauntedBoard(
                         val hallway = hallways.getValue(Triple(HallwayOrientation.VERTICAL, row, col))
                         val color = when {
                             hallway.isBlocked -> MaterialTheme.colorScheme.errorContainer
-                            hallway.id == pendingInspection?.hallwayId -> MaterialTheme.colorScheme.primaryContainer
+                            hallway.id == selectedHallwayId -> MaterialTheme.colorScheme.primaryContainer
                             hallway.pieces.isNotEmpty() -> MaterialTheme.colorScheme.secondaryContainer
                             else -> corridorColor
                         }
@@ -94,7 +95,7 @@ internal fun HauntedBoard(
                             hallway = hallway,
                             color = color,
                             pieceColors = pieceColors(hallway, playerColors),
-                            canSelect = canSelectHallway && !hallway.isBlocked,
+                            canSelect = hasPieces && !hallway.isBlocked,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
                             modifier = Modifier.weight(CORRIDOR_WEIGHT).fillMaxHeight(),
@@ -108,7 +109,7 @@ internal fun HauntedBoard(
                         val hallway = hallways.getValue(Triple(HallwayOrientation.HORIZONTAL, row, col))
                         val color = when {
                             hallway.isBlocked -> MaterialTheme.colorScheme.errorContainer
-                            hallway.id == pendingInspection?.hallwayId -> MaterialTheme.colorScheme.primaryContainer
+                            hallway.id == selectedHallwayId -> MaterialTheme.colorScheme.primaryContainer
                             hallway.pieces.isNotEmpty() -> MaterialTheme.colorScheme.secondaryContainer
                             else -> corridorColor
                         }
@@ -116,7 +117,7 @@ internal fun HauntedBoard(
                             hallway = hallway,
                             color = color,
                             pieceColors = pieceColors(hallway, playerColors),
-                            canSelect = canSelectHallway && !hallway.isBlocked,
+                            canSelect = hasPieces && !hallway.isBlocked,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
                             modifier = Modifier.weight(1f).fillMaxHeight(),

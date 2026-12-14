@@ -30,6 +30,11 @@ internal class HauntedPlayerViewModel(
     var selectedPieceIndexes by mutableStateOf(emptySet<Int>())
         private set
 
+    // Hallway selection is client-only: it is local turn-building state and
+    // is sent to the game only together with the pieces and inspected room.
+    var selectedHallwayId by mutableStateOf<String?>(null)
+        private set
+
     fun setPieceSelected(index: Int, selected: Boolean) {
         selectedPieceIndexes = if (selected) {
             selectedPieceIndexes + index
@@ -40,24 +45,26 @@ internal class HauntedPlayerViewModel(
 
     fun selectHallway(hallwayId: String) {
         if (actionInProgress) return
-        viewModelScope.launch {
-            actionInProgress = true
-            errorMessage = null
-            gameFacade.selectHallway(hallwayId)
-                .onFailure { error -> errorMessage = error.message }
-            actionInProgress = false
-        }
+        errorMessage = null
+        selectedHallwayId = hallwayId
     }
 
     fun inspectRoom(room: GridCoord) {
         if (actionInProgress) return
+        val hallwayId = selectedHallwayId ?: run {
+            errorMessage = "Select a hallway first."
+            return
+        }
         val supply = gameState.value.pieceSupplies[playerId].orEmpty()
         val selectedPieces = selectedPieceIndexes.sorted().mapNotNull { supply.getOrNull(it) }
         viewModelScope.launch {
             actionInProgress = true
             errorMessage = null
-            gameFacade.inspectRoom(room, selectedPieces)
-                .onSuccess { selectedPieceIndexes = emptySet() }
+            gameFacade.inspectRoom(hallwayId, room, selectedPieces)
+                .onSuccess {
+                    selectedHallwayId = null
+                    selectedPieceIndexes = emptySet()
+                }
                 .onFailure { error -> errorMessage = error.message }
             actionInProgress = false
         }

@@ -109,8 +109,7 @@ class HauntedGameStateTest {
         val placedStrengths = mutableListOf<PieceStrength>()
 
         repeat(9) {
-            state = state.selectHallway(player, "H_0_0")
-            state = state.inspectRoom(player, GridCoord(0, 0))
+            state = state.inspectRoom(player, "H_0_0", GridCoord(0, 0))
             placedStrengths += state.hallways.first { it.id == "H_0_0" }.pieces.last().strength
         }
 
@@ -136,7 +135,7 @@ class HauntedGameStateTest {
         assertEquals(9, state.pieceSupplies.getValue(otherPlayer).size)
 
         assertFailsWith<IllegalArgumentException> {
-            state.selectHallway(player, "H_0_0")
+            state.inspectRoom(player, "H_0_0", GridCoord(0, 0))
         }
     }
 
@@ -144,10 +143,9 @@ class HauntedGameStateTest {
     fun roomInspectionPlacesAllSelectedPiecesInsteadOfOnlyTheFirst() {
         val initialState = HauntedGameState.create(2)
         val player = initialState.players.first()
-        val selectedState = initialState.selectHallway(player, "H_0_0")
         val selectedPieces = listOf(PieceStrength.FOUR, PieceStrength.ONE, PieceStrength.ONE)
 
-        val inspectedState = selectedState.inspectRoom(player, GridCoord(0, 0), selectedPieces)
+        val inspectedState = initialState.inspectRoom(player, "H_0_0", GridCoord(0, 0), selectedPieces)
 
         val placedPieces = inspectedState.hallways.first { it.id == "H_0_0" }.pieces
         assertEquals(selectedPieces, placedPieces.map(PlacedPiece::strength))
@@ -163,7 +161,6 @@ class HauntedGameStateTest {
             ),
             inspectedState.pieceSupplies.getValue(player),
         )
-        assertNull(inspectedState.pendingRoomInspection)
         assertNotNull(inspectedState.revealedRoomCard(player, GridCoord(0, 0)))
     }
 
@@ -171,19 +168,16 @@ class HauntedGameStateTest {
     fun roomInspectionRejectsSelectedPiecesThePlayerDoesNotHave() {
         val state = HauntedGameState.create(2)
         val player = state.players.first()
-        val selectedState = state.selectHallway(player, "H_0_0")
 
         // Only two FOUR pieces exist in the starting supply.
         assertFailsWith<IllegalArgumentException> {
-            selectedState.inspectRoom(
+            state.inspectRoom(
                 player,
+                "H_0_0",
                 GridCoord(0, 0),
                 listOf(PieceStrength.FOUR, PieceStrength.FOUR, PieceStrength.FOUR),
             )
         }
-        assertEquals(state.pieceSupplies, selectedState.pieceSupplies)
-        assertEquals(state.hallways, selectedState.hallways)
-        assertEquals(PendingRoomInspection(player, "H_0_0"), selectedState.pendingRoomInspection)
     }
 
     @Test
@@ -191,48 +185,30 @@ class HauntedGameStateTest {
         val state = HauntedGameState.create(2)
 
         assertFailsWith<IllegalArgumentException> {
-            state.selectHallway(HauntedPlayerId("unknown"), "H_0_0")
+            state.inspectRoom(HauntedPlayerId("unknown"), "H_0_0", GridCoord(0, 0))
         }
         assertFailsWith<IllegalArgumentException> {
-            state.selectHallway(state.players.first(), "unknown")
+            state.inspectRoom(state.players.first(), "unknown", GridCoord(0, 0))
         }
     }
 
     @Test
-    fun selectingHallwayDoesNotCommitUntilRoomSelectionAndCanBeChanged() {
+    fun inspectRoomPlacesPiecesOnlyInTheChosenHallwayAndRevealsItsRoom() {
         val state = HauntedGameState.create(2)
         val player = state.players.first()
         val otherPlayer = state.players.last()
-        val selectedState = state.selectHallway(player, "H_0_0")
 
-        assertEquals(PendingRoomInspection(player, "H_0_0"), selectedState.pendingRoomInspection)
-        assertEquals(state.pieceSupplies, selectedState.pieceSupplies)
-        assertEquals(state.hallways, selectedState.hallways)
+        // (0, 1) is not adjacent to H_0_0, so the turn is rejected.
         assertFailsWith<IllegalArgumentException> {
-            selectedState.selectHallway(otherPlayer, "H_0_0")
-        }
-        assertFailsWith<IllegalArgumentException> {
-            selectedState.inspectRoom(otherPlayer, GridCoord(0, 0))
-        }
-        assertFailsWith<IllegalArgumentException> {
-            selectedState.inspectRoom(player, GridCoord(0, 1))
+            state.inspectRoom(player, "H_0_0", GridCoord(0, 1))
         }
 
-        val changedSelection = selectedState.selectHallway(player, "V_1_0")
-        assertEquals(PendingRoomInspection(player, "V_1_0"), changedSelection.pendingRoomInspection)
-        assertEquals(state.pieceSupplies, changedSelection.pieceSupplies)
-        assertEquals(state.hallways, changedSelection.hallways)
-        val inspectedState = changedSelection.inspectRoom(player, GridCoord(1, 0))
-
-        assertNull(inspectedState.pendingRoomInspection)
+        val inspectedState = state.inspectRoom(player, "V_1_0", GridCoord(1, 0))
         assertNotNull(inspectedState.revealedRoomCard(player, GridCoord(1, 0)))
         assertNull(inspectedState.revealedRoomCard(otherPlayer, GridCoord(1, 0)))
         assertEquals(8, inspectedState.pieceSupplies.getValue(player).size)
         assertEquals(emptyList(), inspectedState.hallways.first { it.id == "H_0_0" }.pieces)
         assertEquals(1, inspectedState.hallways.first { it.id == "V_1_0" }.pieces.size)
-        assertFailsWith<IllegalArgumentException> {
-            inspectedState.inspectRoom(player, GridCoord(1, 0))
-        }
     }
 
     @Test
@@ -241,7 +217,7 @@ class HauntedGameStateTest {
         val player = initialState.players.first()
         val otherPlayer = initialState.players.last()
         val sourceRoom = GridCoord(1, 3)
-        val inspectedState = initialState.selectHallway(player, "H_0_3").inspectRoom(player, sourceRoom)
+        val inspectedState = initialState.inspectRoom(player, "H_0_3", sourceRoom)
         val card = inspectedState.revealedRoomCard(player, sourceRoom)!!
         val targetRoom = card.pointer.targetFrom(sourceRoom)
 
@@ -330,7 +306,7 @@ class HauntedGameStateTest {
         GridCoord.all.forEachIndexed { index, room ->
             val player = state.players[index % state.players.size]
             val hallway = state.hallways.first { room in it.adjacentRooms.toList() }
-            state = state.selectHallway(player, hallway.id).inspectRoom(player, room)
+            state = state.inspectRoom(player, hallway.id, room)
             revealedCards[room] = state.revealedRoomCard(player, room)!!
         }
 

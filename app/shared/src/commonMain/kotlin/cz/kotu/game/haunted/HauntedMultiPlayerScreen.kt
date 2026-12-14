@@ -46,7 +46,6 @@ import gamearena.app.shared.generated.resources.arena_player_screen_layout
 import gamearena.app.shared.generated.resources.arena_side_by_side
 import gamearena.app.shared.generated.resources.haunted_gameplay_placeholder
 import gamearena.app.shared.generated.resources.haunted_inspection_prompt
-import gamearena.app.shared.generated.resources.haunted_inspection_waiting
 import gamearena.app.shared.generated.resources.haunted_local_title
 import gamearena.app.shared.generated.resources.haunted_new_game
 import gamearena.app.shared.generated.resources.haunted_no_pieces_remaining
@@ -221,6 +220,7 @@ private fun HauntedPlayerPanel(
                         gameState = gameState,
                         playerId = player.id,
                         playerColors = playerColors,
+                        selectedHallwayId = playerViewModel.selectedHallwayId,
                         onSelectHallway = playerViewModel::selectHallway,
                         onInspectRoom = playerViewModel::inspectRoom,
                         modifier = Modifier.size(boardSize),
@@ -235,8 +235,7 @@ private fun HauntedPlayerPanel(
             Text(
                 text = playerViewModel.errorMessage ?: stringResource(
                     when {
-                        gameState.pendingRoomInspection?.playerId == player.id -> Res.string.haunted_inspection_prompt
-                        gameState.pendingRoomInspection != null -> Res.string.haunted_inspection_waiting
+                        playerViewModel.selectedHallwayId != null -> Res.string.haunted_inspection_prompt
                         else -> Res.string.haunted_gameplay_placeholder
                     },
                 ),

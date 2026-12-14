@@ -8,7 +8,6 @@ interface HauntedPlayerFacade {
     // No per-player view DTO yet: the full game state is exposed as-is.
     val gameState: StateFlow<HauntedGameState>
 
-    suspend fun selectHallway(hallwayId: String): Result<Unit>
-
-    suspend fun inspectRoom(room: GridCoord, selectedPieces: List<PieceStrength>): Result<Unit>
+    /** One complete turn: assign [selectedPieces] to [hallwayId] and inspect adjacent [room]. */
+    suspend fun inspectRoom(hallwayId: String, room: GridCoord, selectedPieces: List<PieceStrength>): Result<Unit>
 }

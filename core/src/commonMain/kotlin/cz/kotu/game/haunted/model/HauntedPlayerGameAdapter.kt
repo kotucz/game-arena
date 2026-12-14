@@ -10,9 +10,10 @@ class HauntedPlayerGameAdapter(
     override val gameState: StateFlow<HauntedGameState>
         get() = gameFacade.gameState
 
-    override suspend fun selectHallway(hallwayId: String): Result<Unit> =
-        gameFacade.selectHallway(playerId, hallwayId)
-
-    override suspend fun inspectRoom(room: GridCoord, selectedPieces: List<PieceStrength>): Result<Unit> =
-        gameFacade.inspectRoom(playerId, room, selectedPieces)
+    override suspend fun inspectRoom(
+        hallwayId: String,
+        room: GridCoord,
+        selectedPieces: List<PieceStrength>,
+    ): Result<Unit> =
+        gameFacade.inspectRoom(playerId, hallwayId, room, selectedPieces)
 }
