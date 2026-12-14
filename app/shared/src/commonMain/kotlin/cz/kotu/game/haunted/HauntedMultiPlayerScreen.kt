@@ -28,6 +28,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -49,8 +50,10 @@ import gamearena.app.shared.generated.resources.haunted_inspection_prompt
 import gamearena.app.shared.generated.resources.haunted_local_title
 import gamearena.app.shared.generated.resources.haunted_new_game
 import gamearena.app.shared.generated.resources.haunted_no_pieces_remaining
+import gamearena.app.shared.generated.resources.haunted_other_piece_supplies
 import gamearena.app.shared.generated.resources.haunted_piece_supply
 import gamearena.app.shared.generated.resources.haunted_player_count
+import gamearena.app.shared.generated.resources.haunted_player_piece_supply
 import gamearena.app.shared.generated.resources.haunted_player_screen_title
 import gamearena.app.shared.generated.resources.haunted_supply_piece_accessibility
 import gamearena.app.shared.generated.resources.haunted_viewing_as
@@ -131,7 +134,7 @@ fun HauntedMultiPlayerScreen(
                 itemKey = { "${game.generation}:${it.id.value}" },
                 modifier = Modifier.weight(1f),
             ) { player ->
-                HauntedPlayerPanel(player, game.playerViewModel(player.id), playerColors)
+                HauntedPlayerPanel(player, game.players, game.playerViewModel(player.id), playerColors)
             }
         } else {
             Text(stringResource(Res.string.haunted_viewing_as))
@@ -150,6 +153,7 @@ fun HauntedMultiPlayerScreen(
             key(selectedPlayerId) {
                 HauntedPlayerPanel(
                     selectedPlayer,
+                    game.players,
                     game.playerViewModel(selectedPlayer.id),
                     playerColors,
                     modifier = Modifier.weight(1f),
@@ -162,6 +166,7 @@ fun HauntedMultiPlayerScreen(
 @Composable
 private fun HauntedPlayerPanel(
     player: HauntedLocalPlayer,
+    players: List<HauntedLocalPlayer>,
     playerViewModel: HauntedPlayerViewModel,
     playerColors: Map<HauntedPlayerId, Color>,
     modifier: Modifier = Modifier,
@@ -181,6 +186,23 @@ private fun HauntedPlayerPanel(
                 text = stringResource(Res.string.haunted_player_screen_title, player.displayName),
                 style = MaterialTheme.typography.titleLarge,
             )
+            // Piece supply is public information: show every other player's
+            // remaining pieces individually, but they are not selectable here.
+            val otherPlayers = players.filter { it.id != player.id }
+            if (otherPlayers.isNotEmpty()) {
+                Text(
+                    text = stringResource(Res.string.haunted_other_piece_supplies),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                otherPlayers.forEach { otherPlayer ->
+                    HauntedOtherPlayerSupply(
+                        player = otherPlayer,
+                        supply = gameState.pieceSupplies[otherPlayer.id].orEmpty(),
+                        color = playerColors[otherPlayer.id],
+                    )
+                }
+            }
             Text(
                 text = stringResource(Res.string.haunted_piece_supply),
                 style = MaterialTheme.typography.bodyMedium,
@@ -199,6 +221,7 @@ private fun HauntedPlayerPanel(
                     pieceSupply.forEachIndexed { index, piece ->
                         HauntedSupplyPiece(
                             piece = piece,
+                            ownerColor = player.color.color,
                             selected = index in playerViewModel.selectedPieceIndexes,
                             onSelectedChange = { selected ->
                                 playerViewModel.setPieceSelected(index, selected)
@@ -246,44 +269,96 @@ private fun HauntedPlayerPanel(
 }
 
 @Composable
+private fun HauntedOtherPlayerSupply(
+    player: HauntedLocalPlayer,
+    supply: List<PieceStrength>,
+    color: Color?,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(Res.string.haunted_player_piece_supply, player.displayName),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        if (supply.isEmpty()) {
+            Text(
+                text = stringResource(Res.string.haunted_no_pieces_remaining),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        } else {
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                supply.forEach { piece ->
+                    HauntedSupplyPiece(piece = piece, ownerColor = color, compact = true)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun HauntedSupplyPiece(
     piece: PieceStrength,
-    selected: Boolean,
-    onSelectedChange: (Boolean) -> Unit,
+    ownerColor: Color? = null,
+    selected: Boolean = false,
+    onSelectedChange: ((Boolean) -> Unit)? = null,
+    compact: Boolean = false,
 ) {
     val contentDescription = stringResource(
         Res.string.haunted_supply_piece_accessibility,
         piece.value,
     )
+    val chipModifier = if (onSelectedChange != null) {
+        Modifier.toggleable(
+            value = selected,
+            role = Role.Checkbox,
+            onValueChange = onSelectedChange,
+        )
+    } else {
+        Modifier
+    }
     Surface(
-        modifier = Modifier
-            .toggleable(
-                value = selected,
-                role = Role.Checkbox,
-                onValueChange = onSelectedChange,
-            )
+        modifier = chipModifier
             .semantics {
                 this.contentDescription = contentDescription
             },
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surface
+        shape = RoundedCornerShape(if (compact) 6.dp else 8.dp),
+        // Unselected pieces are filled with their owner's player color (as
+        // placed pieces are tinted on the board); selection keeps its
+        // primary-container highlight so it stays easy to spot.
+        color = when {
+            selected -> MaterialTheme.colorScheme.primaryContainer
+            ownerColor != null -> ownerColor
+            else -> MaterialTheme.colorScheme.surface
         },
         border = BorderStroke(
             width = if (selected) 2.dp else 1.dp,
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outline
+            color = when {
+                selected -> MaterialTheme.colorScheme.primary
+                ownerColor != null -> ownerColor
+                else -> MaterialTheme.colorScheme.outline
             },
         ),
     ) {
         Text(
             text = piece.value.toString(),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.bodyMedium,
+            color = when {
+                selected -> MaterialTheme.colorScheme.onPrimaryContainer
+                ownerColor != null -> if (ownerColor.luminance() > 0.6f) Color.Black else Color.White
+                else -> MaterialTheme.colorScheme.onSurface
+            },
+            modifier = Modifier.padding(
+                horizontal = if (compact) 8.dp else 12.dp,
+                vertical = if (compact) 4.dp else 8.dp,
+            ),
+            style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
         )
     }
