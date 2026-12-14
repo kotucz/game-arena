@@ -239,7 +239,7 @@ private fun HallwayCorridor(
             if (hallway.orientation == HallwayOrientation.HORIZONTAL) {
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     hallway.pieces.forEach { piece ->
-                        HauntedSupplyPiece(
+                        HauntedPiece(
                             piece = piece.strength,
                             ownerColor = playerColors.getValue(piece.ownerId),
                             placed = true,
@@ -249,7 +249,7 @@ private fun HallwayCorridor(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     hallway.pieces.forEach { piece ->
-                        HauntedSupplyPiece(
+                        HauntedPiece(
                             piece = piece.strength,
                             ownerColor = playerColors.getValue(piece.ownerId),
                             placed = true,
