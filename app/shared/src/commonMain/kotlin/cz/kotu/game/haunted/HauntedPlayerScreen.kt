@@ -1,5 +1,10 @@
 package cz.kotu.game.haunted
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,98 +48,137 @@ internal fun HauntedPlayerScreen(
     modifier: Modifier = Modifier,
 ) {
     val gameState by playerViewModel.gameState.collectAsState()
-    val pieceSupply = gameState.pieceSupplies.getValue(player.id)
+    // Placed pieces fly from the supply row to their hallway slot via Compose
+    // shared elements (same approach as flying cards in Tricks): the supply
+    // and board are each wrapped in AnimatedContent keyed on the game state,
+    // so the outgoing supply chip stays composed during the transition and
+    // animates into the incoming hallway piece — no manual position tracking.
+    // A piece's shared-element token is stable across the placement (see
+    // HauntedPieceTokens.kt), which pairs each chip with the piece it becomes.
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.haunted_player_screen_title, player.displayName),
-                style = MaterialTheme.typography.titleLarge,
-            )
-            // Piece supply is public information: show every other player's
-            // remaining pieces individually, but they are not selectable here.
-            val otherPlayers = players.filter { it.id != player.id }
-            if (otherPlayers.isNotEmpty()) {
+        SharedTransitionLayout {
+            val sharedTransitionScope = this
+            Column(
+                modifier = Modifier.fillMaxSize().padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(
-                    text = stringResource(Res.string.haunted_other_piece_supplies),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    text = stringResource(Res.string.haunted_player_screen_title, player.displayName),
+                    style = MaterialTheme.typography.titleLarge,
                 )
-                otherPlayers.forEach { otherPlayer ->
-                    HauntedOtherPlayerSupply(
-                        player = otherPlayer,
-                        supply = gameState.pieceSupplies[otherPlayer.id].orEmpty(),
-                        color = playerColors[otherPlayer.id],
+                // Piece supply is public information: show every other player's
+                // remaining pieces individually, but they are not selectable here.
+                val otherPlayers = players.filter { it.id != player.id }
+                if (otherPlayers.isNotEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.haunted_other_piece_supplies),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                }
-            }
-            Text(
-                text = stringResource(Res.string.haunted_piece_supply),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (pieceSupply.isEmpty()) {
-                Text(
-                    text = stringResource(Res.string.haunted_no_pieces_remaining),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            } else {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    pieceSupply.forEachIndexed { index, piece ->
-                        HauntedPiece(
-                            piece = piece,
-                            ownerColor = player.color.color,
-                            selected = index in playerViewModel.selectedPieceIndexes,
-                            onSelectedChange = { selected ->
-                                playerViewModel.setPieceSelected(index, selected)
-                            },
+                    otherPlayers.forEach { otherPlayer ->
+                        HauntedOtherPlayerSupply(
+                            player = otherPlayer,
+                            supply = gameState.pieceSupplies[otherPlayer.id].orEmpty(),
+                            color = playerColors[otherPlayer.id],
                         )
                     }
                 }
-            }
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-            ) {
-                val boardSize = minOf(maxWidth * 0.65f, maxHeight)
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    HauntedBoard(
-                        gameState = gameState,
-                        playerId = player.id,
-                        playerColors = playerColors,
-                        selectedHallwayId = playerViewModel.selectedHallwayId,
-                        onSelectHallway = playerViewModel::selectHallway,
-                        onInspectRoom = playerViewModel::inspectRoom,
-                        modifier = Modifier.size(boardSize),
-                    )
-                    HauntedRoomCardBoard(
-                        gameState = gameState,
-                        playerId = player.id,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
+                Text(
+                    text = stringResource(Res.string.haunted_piece_supply),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                key(playerViewModel) {
+                    AnimatedContent(
+                        targetState = gameState,
+                        transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                        label = "haunted piece supply",
+                    ) { phaseState ->
+                        val supplyScope = this
+                        val phaseSupply = phaseState.pieceSupplies[player.id].orEmpty()
+                        if (phaseSupply.isEmpty()) {
+                            Text(
+                                text = stringResource(Res.string.haunted_no_pieces_remaining),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        } else {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                phaseSupply.forEachIndexed { index, piece ->
+                                    val token = hauntedSupplyPieceToken(phaseState, player.id, index)
+                                    key(token) {
+                                        HauntedPiece(
+                                            piece = piece,
+                                            ownerColor = player.color.color,
+                                            selected = index in playerViewModel.selectedPieceIndexes,
+                                            onSelectedChange = { selected ->
+                                                playerViewModel.setPieceSelected(index, selected)
+                                            },
+                                            modifier = with(sharedTransitionScope) {
+                                                Modifier.sharedElement(
+                                                    sharedContentState = rememberSharedContentState(token),
+                                                    animatedVisibilityScope = supplyScope,
+                                                    boundsTransform = hauntedPieceBoundsTransform(),
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                ) {
+                    val boardSize = minOf(maxWidth * 0.65f, maxHeight)
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        key(playerViewModel) {
+                            AnimatedContent(
+                                targetState = gameState,
+                                transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                                label = "haunted board",
+                            ) { phaseState ->
+                                HauntedBoard(
+                                    gameState = phaseState,
+                                    playerId = player.id,
+                                    playerColors = playerColors,
+                                    selectedHallwayId = playerViewModel.selectedHallwayId,
+                                    onSelectHallway = playerViewModel::selectHallway,
+                                    onInspectRoom = playerViewModel::inspectRoom,
+                                    sharedTransitionScope = sharedTransitionScope,
+                                    animatedVisibilityScope = this,
+                                    modifier = Modifier.size(boardSize),
+                                )
+                            }
+                        }
+                        HauntedRoomCardBoard(
+                            gameState = gameState,
+                            playerId = player.id,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
+                }
+                Text(
+                    text = playerViewModel.errorMessage ?: stringResource(
+                        when {
+                            playerViewModel.selectedHallwayId != null -> Res.string.haunted_inspection_prompt
+                            else -> Res.string.haunted_gameplay_placeholder
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
-            Text(
-                text = playerViewModel.errorMessage ?: stringResource(
-                    when {
-                        playerViewModel.selectedHallwayId != null -> Res.string.haunted_inspection_prompt
-                        else -> Res.string.haunted_gameplay_placeholder
-                    },
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-            )
         }
     }
 }

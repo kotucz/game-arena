@@ -1,5 +1,7 @@
 package cz.kotu.game.haunted
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +30,7 @@ import cz.kotu.game.haunted.model.HallwaySlot
 import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerId
 import cz.kotu.game.haunted.model.KnownRoomFind
+import cz.kotu.game.haunted.model.PlacedPiece
 import cz.kotu.game.haunted.model.RoomCard
 import cz.kotu.game.haunted.model.RoomCardFind
 import cz.kotu.game.haunted.model.RoomCardPointer
@@ -51,6 +54,8 @@ internal fun HauntedBoard(
     onSelectHallway: (String) -> Unit,
     onInspectRoom: (GridCoord) -> Unit,
     modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
     val corridorColor = MaterialTheme.colorScheme.tertiaryContainer
     val rooms = gameState.rooms.associateBy { it.row to it.col }
@@ -97,6 +102,9 @@ internal fun HauntedBoard(
                             canSelect = hasPieces && !hallway.isBlocked,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
+                            gameState = gameState,
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = animatedVisibilityScope,
                             modifier = Modifier.weight(CORRIDOR_WEIGHT).fillMaxHeight(),
                         )
                     }
@@ -119,6 +127,9 @@ internal fun HauntedBoard(
                             canSelect = hasPieces && !hallway.isBlocked,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
+                            gameState = gameState,
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = animatedVisibilityScope,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                         if (col < GridCoord.GRID_SIZE - 1) {
@@ -221,6 +232,9 @@ private fun HallwayCorridor(
     canSelect: Boolean,
     actionLabel: String,
     onClick: () -> Unit,
+    gameState: HauntedGameState,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?,
 ) {
     Box(
         modifier = modifier
@@ -239,26 +253,57 @@ private fun HallwayCorridor(
             if (hallway.orientation == HallwayOrientation.HORIZONTAL) {
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     hallway.pieces.forEach { piece ->
-                        HauntedPiece(
-                            piece = piece.strength,
+                        HauntedPlacedPiece(
+                            piece = piece,
                             ownerColor = playerColors.getValue(piece.ownerId),
-                            placed = true,
+                            gameState = gameState,
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = animatedVisibilityScope,
                         )
                     }
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     hallway.pieces.forEach { piece ->
-                        HauntedPiece(
-                            piece = piece.strength,
+                        HauntedPlacedPiece(
+                            piece = piece,
                             ownerColor = playerColors.getValue(piece.ownerId),
-                            placed = true,
+                            gameState = gameState,
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = animatedVisibilityScope,
                         )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun HauntedPlacedPiece(
+    piece: PlacedPiece,
+    ownerColor: Color,
+    gameState: HauntedGameState,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?,
+) {
+    val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        with(sharedTransitionScope) {
+            Modifier.sharedElement(
+                sharedContentState = rememberSharedContentState(hauntedPlacedPieceToken(gameState, piece)),
+                animatedVisibilityScope = animatedVisibilityScope,
+                boundsTransform = hauntedPieceBoundsTransform(),
+            )
+        }
+    } else {
+        Modifier
+    }
+    HauntedPiece(
+        piece = piece.strength,
+        ownerColor = ownerColor,
+        placed = true,
+        modifier = sharedModifier,
+    )
 }
 
 private const val CORRIDOR_WEIGHT = 0.18f

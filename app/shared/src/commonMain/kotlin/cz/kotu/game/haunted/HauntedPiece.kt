@@ -25,6 +25,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun HauntedPiece(
     piece: PieceStrength,
+    modifier: Modifier = Modifier,
     ownerColor: Color? = null,
     selected: Boolean = false,
     onSelectedChange: ((Boolean) -> Unit)? = null,
@@ -40,13 +41,13 @@ internal fun HauntedPiece(
         )
     }
     val chipModifier = if (onSelectedChange != null) {
-        Modifier.toggleable(
+        modifier.toggleable(
             value = selected,
             role = Role.Checkbox,
             onValueChange = onSelectedChange,
         )
     } else {
-        Modifier
+        modifier
     }
     Surface(
         modifier = chipModifier
