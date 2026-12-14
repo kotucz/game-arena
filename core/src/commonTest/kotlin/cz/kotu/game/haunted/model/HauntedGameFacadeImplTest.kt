@@ -80,7 +80,6 @@ class HauntedGameFacadeImplTest {
         // full game state (which class carries the hidden room cards).
         val viewState = adapter.viewState.first()
         assertEquals(player, viewState.playerId)
-        assertEquals(adapter.initialViewState, viewState)
         assertEquals(facade.gameState.value.toPlayerViewState(player), viewState)
         assertTrue(adapter.inspectRoom("H_0_0", GridCoord(0, 0), listOf(PieceStrength.TWO)).isSuccess)
 

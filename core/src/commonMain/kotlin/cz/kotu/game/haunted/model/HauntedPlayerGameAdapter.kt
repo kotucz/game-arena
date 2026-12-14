@@ -11,9 +11,6 @@ class HauntedPlayerGameAdapter(
     override val viewState: Flow<HauntedPlayerViewState>
         get() = gameFacade.gameState.map { state -> state.toPlayerViewState(playerId) }
 
-    override val initialViewState: HauntedPlayerViewState
-        get() = gameFacade.gameState.value.toPlayerViewState(playerId)
-
     override suspend fun inspectRoom(
         hallwayId: String,
         room: GridCoord,

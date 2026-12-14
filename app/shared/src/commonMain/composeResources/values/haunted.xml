@@ -1,4 +1,5 @@
 <resources>
+    <string name="haunted_connecting">Connecting to game...</string>
     <string name="haunted_start_local">Start Haunted (Local)</string>
     <string name="haunted_local_title">Haunted · Local Multiplayer</string>
     <string name="haunted_new_game">New Game</string>

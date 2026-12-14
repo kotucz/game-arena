@@ -9,8 +9,11 @@ import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HauntedPlayerFacade
 import cz.kotu.game.haunted.model.HauntedPlayerViewState
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 internal class HauntedPlayerViewModel(
@@ -20,11 +23,16 @@ internal class HauntedPlayerViewModel(
     val playerId = gameFacade.playerId
 
     // Sanitized per-player view: hidden room cards and other players'
-    // knowledge never reach the UI.
-    val viewState: Flow<HauntedPlayerViewState> = gameFacade.viewState
-
-    /** Sanitized view before the first emission, for Compose collection. */
-    val initialViewState: HauntedPlayerViewState = gameFacade.initialViewState
+    // knowledge never reach the UI. Null until the first emission: a local
+    // facade emits immediately, but a network-backed one has no state until
+    // the server sends it — the UI shows a connecting placeholder meanwhile
+    // (same pattern as the Contacts and Tricks players).
+    val viewState: StateFlow<HauntedPlayerViewState?> =
+        gameFacade.viewState.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
 
     var actionInProgress by mutableStateOf(false)
         private set
@@ -61,7 +69,9 @@ internal class HauntedPlayerViewModel(
             return
         }
         viewModelScope.launch {
-            val supply = viewState.first().mySupply
+            // Waits for the first server/local state; the UI cannot trigger an
+            // inspection before that exists, so in practice this never suspends.
+            val supply = viewState.filterNotNull().first().mySupply
             val selectedPieces = selectedPieceIndexes.sorted().mapNotNull { supply.getOrNull(it) }
             actionInProgress = true
             errorMessage = null

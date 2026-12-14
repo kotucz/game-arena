@@ -6,6 +6,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import cz.kotu.game.haunted.model.HauntedPlayerId
 import cz.kotu.game.haunted.model.PieceStrength
 import gamearena.app.shared.generated.resources.Res
+import gamearena.app.shared.generated.resources.haunted_connecting
 import gamearena.app.shared.generated.resources.haunted_gameplay_placeholder
 import gamearena.app.shared.generated.resources.haunted_inspection_prompt
 import gamearena.app.shared.generated.resources.haunted_no_pieces_remaining
@@ -47,7 +49,21 @@ internal fun HauntedPlayerScreen(
     playerColors: Map<HauntedPlayerId, Color>,
     modifier: Modifier = Modifier,
 ) {
-    val viewState by playerViewModel.viewState.collectAsState(initial = playerViewModel.initialViewState)
+    val currentViewState by playerViewModel.viewState.collectAsState()
+
+    if (currentViewState == null) {
+        // No state yet: a local facade emits immediately, but a network-backed
+        // one has nothing to show until the server sends the first state.
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(stringResource(Res.string.haunted_connecting))
+        }
+        return
+    }
+
+    val viewState = currentViewState!!
     // Placed pieces fly from the supply row to their hallway slot via Compose
     // shared elements (same approach as flying cards in Tricks): the supply
     // and board are each wrapped in AnimatedContent keyed on the game state,
