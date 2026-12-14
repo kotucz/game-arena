@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class HauntedGameStateTest {
     @Test
@@ -108,9 +109,13 @@ class HauntedGameStateTest {
         var state = initialState
         val placedStrengths = mutableListOf<PieceStrength>()
 
+        // Turns alternate between the players, so the other player spends
+        // their turns in a hallway of their own while [player] empties their
+        // supply piece by piece in H_0_0.
         repeat(9) {
             state = state.inspectRoom(player, "H_0_0", GridCoord(0, 0))
             placedStrengths += state.hallways.first { it.id == "H_0_0" }.pieces.last().strength
+            state = state.inspectRoom(otherPlayer, "H_0_1", GridCoord(0, 1))
         }
 
         assertEquals(
@@ -129,14 +134,62 @@ class HauntedGameStateTest {
         )
         assertEquals(emptyList(), state.pieceSupplies.getValue(player))
         assertEquals(9, state.hallways.first { it.id == "H_0_0" }.pieces.size)
-        assertEquals(9, state.hallways.flatMap { it.pieces }.map { it.id }.distinct().size)
+        assertEquals(18, state.hallways.flatMap { it.pieces }.map { it.id }.distinct().size)
         assertEquals(9, initialState.pieceSupplies.getValue(player).size)
         assertEquals(emptyList(), initialState.hallways.first { it.id == "H_0_0" }.pieces)
-        assertEquals(9, state.pieceSupplies.getValue(otherPlayer).size)
+        assertEquals(emptyList(), state.pieceSupplies.getValue(otherPlayer))
 
         assertFailsWith<IllegalArgumentException> {
-            state.inspectRoom(player, "H_0_0", GridCoord(0, 0))
+            state.inspectRoom(state.activePlayerId, "H_0_0", GridCoord(0, 0))
         }
+    }
+
+    @Test
+    fun inspectRoomRejectsOutOfTurnPlayerAndAdvancesTheTurn() {
+        val state = HauntedGameState.create(3)
+        val (first, second, third) = state.players
+        assertEquals(first, state.activePlayerId)
+
+        // Only the active player may inspect; rejected turns do not pass play.
+        assertFailsWith<IllegalArgumentException> {
+            state.inspectRoom(second, "H_0_0", GridCoord(0, 0))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            state.inspectRoom(third, "H_0_0", GridCoord(0, 0))
+        }
+
+        val afterFirst = state.inspectRoom(first, "H_0_0", GridCoord(0, 0))
+        assertEquals(second, afterFirst.activePlayerId)
+        assertFailsWith<IllegalArgumentException> {
+            afterFirst.inspectRoom(first, "H_0_1", GridCoord(0, 1))
+        }
+
+        val afterSecond = afterFirst.inspectRoom(second, "H_0_1", GridCoord(0, 1))
+        assertEquals(third, afterSecond.activePlayerId)
+
+        val afterThird = afterSecond.inspectRoom(third, "H_0_2", GridCoord(0, 2))
+        assertEquals(first, afterThird.activePlayerId)
+    }
+
+    @Test
+    fun turnSkipsPlayersWhoHaveRunOutOfPieces() {
+        var state = HauntedGameState.create(3)
+
+        // Play until nobody has pieces left; exhausted players are skipped
+        // instead of becoming active with no legal inspection to make.
+        var turns = 0
+        while (state.pieceSupplies.values.any { it.isNotEmpty() }) {
+            assertTrue(
+                state.pieceSupplies.getValue(state.activePlayerId).isNotEmpty(),
+                "Active player ${state.activePlayerId} has no pieces on turn $turns",
+            )
+            state = state.inspectRoom(state.activePlayerId, "H_0_0", GridCoord(0, 0))
+            turns++
+            check(turns <= 27) { "Game should end after 3 players spent 9 pieces each." }
+        }
+
+        assertEquals(27, turns)
+        state.pieceSupplies.values.forEach { assertEquals(emptyList(), it) }
     }
 
     @Test

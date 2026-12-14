@@ -6,6 +6,8 @@
     <string name="haunted_player_count">Number of players</string>
     <string name="haunted_viewing_as">Viewing as</string>
     <string name="haunted_player_screen_title">%1$s&apos;s screen</string>
+    <string name="haunted_your_turn">Your turn</string>
+    <string name="haunted_waiting_for_turn">Waiting for %1$s&apos;s turn</string>
     <string name="haunted_gameplay_placeholder">Tap an open hallway to place your next available piece.</string>
     <string name="haunted_piece_supply">Pieces remaining</string>
     <string name="haunted_other_piece_supplies">Other players&apos; pieces</string>

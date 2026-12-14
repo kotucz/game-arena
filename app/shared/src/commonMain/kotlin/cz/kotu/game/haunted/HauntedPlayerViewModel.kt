@@ -49,6 +49,9 @@ internal class HauntedPlayerViewModel(
         private set
 
     fun setPieceSelected(index: Int, selected: Boolean) {
+        // Only the active player builds a turn; the core rejects out-of-turn
+        // inspections authoritatively, this just keeps local state clean.
+        if (viewState.value?.isMyTurn == false) return
         selectedPieceIndexes = if (selected) {
             selectedPieceIndexes + index
         } else {
@@ -57,13 +60,13 @@ internal class HauntedPlayerViewModel(
     }
 
     fun selectHallway(hallwayId: String) {
-        if (actionInProgress) return
+        if (actionInProgress || viewState.value?.isMyTurn == false) return
         errorMessage = null
         selectedHallwayId = hallwayId
     }
 
     fun inspectRoom(room: GridCoord) {
-        if (actionInProgress) return
+        if (actionInProgress || viewState.value?.isMyTurn == false) return
         val hallwayId = selectedHallwayId ?: run {
             errorMessage = "Select a hallway first."
             return

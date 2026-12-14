@@ -208,12 +208,18 @@ data class HallwaySlot(
 @ConsistentCopyVisibility
 data class HauntedGameState private constructor(
     val players: List<HauntedPlayerId>,
+    /** The only player allowed to inspect a room: [inspectRoom] advances the turn. */
+    val activePlayerId: HauntedPlayerId,
     val pieceSupplies: Map<HauntedPlayerId, List<PieceStrength>>,
     val rooms: List<GridCoord>,
     val hallways: List<HallwaySlot>,
     private val roomCardsByRoom: Map<GridCoord, RoomCard>,
     private val revealedRoomCardsByPlayer: Map<HauntedPlayerId, Map<GridCoord, RoomCard>>,
 ) {
+    init {
+        require(activePlayerId in players) { "Active player is not part of this game: ${activePlayerId.value}" }
+    }
+
     /**
      * One complete player turn: place [selectedPieces] in [hallwayId] and
      * inspect adjacent [room]. Hallway/piece choices are made client-side; only this
@@ -227,6 +233,9 @@ data class HauntedGameState private constructor(
         selectedPieces: List<PieceStrength> = emptyList(),
     ): HauntedGameState {
         require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
+        require(playerId == activePlayerId) {
+            "Player ${playerId.value} cannot inspect a room out of turn; ${activePlayerId.value} is active."
+        }
         val hallway = hallways.firstOrNull { it.id == hallwayId }
             ?: throw IllegalArgumentException("Unknown hallway: $hallwayId")
         require(!hallway.isBlocked) { "Cannot place pieces in a blocked hallway: $hallwayId" }
@@ -254,15 +263,29 @@ data class HauntedGameState private constructor(
         }
         val roomCard = roomCardsByRoom.getValue(room)
         val playerRevealedCards = revealedRoomCardsByPlayer.getValue(playerId)
+        val updatedSupplies = pieceSupplies + (playerId to remainingSupply)
 
         return copy(
-            pieceSupplies = pieceSupplies + (playerId to remainingSupply),
+            activePlayerId = nextActivePlayerId(updatedSupplies),
+            pieceSupplies = updatedSupplies,
             hallways = hallways.map { slot ->
                 if (slot.id == hallway.id) slot.copy(pieces = slot.pieces + pieces) else slot
             },
             revealedRoomCardsByPlayer = revealedRoomCardsByPlayer +
                     (playerId to (playerRevealedCards + (room to roomCard))),
         )
+    }
+
+    /**
+     * The next player in [players] order after the current active player who
+     * still has pieces to place. Players out of pieces are skipped; when no
+     * player has pieces left the turn stays with the current active player
+     * (there is no legal inspection left to make).
+     */
+    private fun nextActivePlayerId(supplies: Map<HauntedPlayerId, List<PieceStrength>>): HauntedPlayerId {
+        val currentIndex = players.indexOf(activePlayerId)
+        return (1..players.size).map { players[(currentIndex + it) % players.size] }
+            .firstOrNull { !supplies[it].isNullOrEmpty() } ?: activePlayerId
     }
 
     fun revealedRoomCard(playerId: HauntedPlayerId, room: GridCoord): RoomCard? {
@@ -292,6 +315,7 @@ data class HauntedGameState private constructor(
             val rooms = GridCoord.all
             return HauntedGameState(
                 players = players,
+                activePlayerId = players.first(),
                 pieceSupplies = players.associateWith { PieceStrength.startingSupply() },
                 rooms = rooms,
                 hallways = HallwaySlot.all(),

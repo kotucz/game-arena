@@ -39,6 +39,8 @@ import gamearena.app.shared.generated.resources.haunted_other_piece_supplies
 import gamearena.app.shared.generated.resources.haunted_piece_supply
 import gamearena.app.shared.generated.resources.haunted_player_piece_supply
 import gamearena.app.shared.generated.resources.haunted_player_screen_title
+import gamearena.app.shared.generated.resources.haunted_waiting_for_turn
+import gamearena.app.shared.generated.resources.haunted_your_turn
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -86,6 +88,15 @@ internal fun HauntedPlayerScreen(
                     text = stringResource(Res.string.haunted_player_screen_title, player.displayName),
                     style = MaterialTheme.typography.titleLarge,
                 )
+                val activePlayerName = players.firstOrNull { it.id == viewState.activePlayerId }
+                    ?.displayName ?: viewState.activePlayerId.value
+                if (viewState.isMyTurn) {
+                    Text(
+                        text = stringResource(Res.string.haunted_your_turn),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
                 // Piece supply is public information: show every other player's
                 // remaining pieces individually, but they are not selectable here.
                 val otherPlayers = players.filter { it.id != player.id }
@@ -133,6 +144,7 @@ internal fun HauntedPlayerScreen(
                                             piece = piece,
                                             ownerColor = player.color.color,
                                             selected = index in playerViewModel.selectedPieceIndexes,
+                                            enabled = phaseState.isMyTurn,
                                             onSelectedChange = { selected ->
                                                 playerViewModel.setPieceSelected(index, selected)
                                             },
@@ -184,12 +196,13 @@ internal fun HauntedPlayerScreen(
                     }
                 }
                 Text(
-                    text = playerViewModel.errorMessage ?: stringResource(
-                        when {
-                            playerViewModel.selectedHallwayId != null -> Res.string.haunted_inspection_prompt
-                            else -> Res.string.haunted_gameplay_placeholder
-                        },
-                    ),
+                    text = playerViewModel.errorMessage ?: if (!viewState.isMyTurn) {
+                        stringResource(Res.string.haunted_waiting_for_turn, activePlayerName)
+                    } else if (playerViewModel.selectedHallwayId != null) {
+                        stringResource(Res.string.haunted_inspection_prompt)
+                    } else {
+                        stringResource(Res.string.haunted_gameplay_placeholder)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

@@ -71,6 +71,22 @@ class HauntedPlayerViewStateTest {
     }
 
     @Test
+    fun viewMarksOnlyTheActivePlayerAsOnTurn() {
+        val initial = HauntedGameState.create(playerCount = 2, random = Random(42))
+        val (player1, player2) = initial.players
+        assertEquals(player1, initial.activePlayerId)
+        assertTrue(initial.toPlayerViewState(player1).isMyTurn)
+        assertEquals(player1, initial.toPlayerViewState(player2).activePlayerId)
+
+        val (state, players) = revealedState()
+        val (first, second) = players
+        // Both players have inspected once, so the turn is back with player 1.
+        assertEquals(first, state.activePlayerId)
+        assertTrue(state.toPlayerViewState(first).isMyTurn)
+        assertEquals(false, state.toPlayerViewState(second).isMyTurn)
+    }
+
+    @Test
     fun viewRejectsPlayerOutsideGame() {
         val state = HauntedGameState.create(playerCount = 2, random = Random(42))
         assertFailsWith<IllegalArgumentException> {

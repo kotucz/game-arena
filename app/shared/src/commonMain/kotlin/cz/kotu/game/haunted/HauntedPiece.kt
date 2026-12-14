@@ -29,6 +29,7 @@ internal fun HauntedPiece(
     ownerColor: Color? = null,
     selected: Boolean = false,
     onSelectedChange: ((Boolean) -> Unit)? = null,
+    enabled: Boolean = true,
     compact: Boolean = false,
     placed: Boolean = false,
 ) {
@@ -43,6 +44,7 @@ internal fun HauntedPiece(
     val chipModifier = if (onSelectedChange != null) {
         modifier.toggleable(
             value = selected,
+            enabled = enabled,
             role = Role.Checkbox,
             onValueChange = onSelectedChange,
         )

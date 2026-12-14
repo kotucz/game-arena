@@ -16,12 +16,18 @@ import kotlinx.serialization.Serializable
 data class HauntedPlayerViewState(
     val playerId: HauntedPlayerId,
     val players: List<HauntedPlayerId>,
+    /** Only this player may inspect a room; everyone else waits for their turn. */
+    val activePlayerId: HauntedPlayerId,
     val rooms: List<GridCoord>,
     val hallways: List<HallwaySlot>,
     val pieceSupplies: Map<HauntedPlayerId, List<PieceStrength>>,
     val revealedRoomCards: Map<GridCoord, RoomCard>,
     val knownRoomFindsByRoom: Map<GridCoord, List<KnownRoomFind>>,
 ) {
+    /** True when it is this player's turn to inspect a room. */
+    val isMyTurn: Boolean
+        get() = activePlayerId == playerId
+
     /** This player's remaining pieces, in starting-supply order. */
     val mySupply: List<PieceStrength>
         get() = pieceSupplies[playerId].orEmpty()
@@ -47,6 +53,7 @@ fun HauntedGameState.toPlayerViewState(playerId: HauntedPlayerId): HauntedPlayer
     return HauntedPlayerViewState(
         playerId = playerId,
         players = players,
+        activePlayerId = activePlayerId,
         rooms = rooms,
         hallways = hallways,
         pieceSupplies = pieceSupplies,

@@ -62,10 +62,15 @@ internal fun HauntedBoard(
     val hasPieces = viewState.mySupply.isNotEmpty()
     // Hallway selection is client-only (held by the player ViewModel); the
     // game only sees it when the room inspection commits the whole turn.
-    val inspectableRooms = selectedHallwayId
-        ?.let { hallwayId -> viewState.hallways.firstOrNull { it.id == hallwayId } }
-        ?.adjacentRooms?.toList()?.toSet()
-        .orEmpty()
+    // Only the active player may build and commit a turn.
+    val inspectableRooms = if (!viewState.isMyTurn) {
+        emptySet()
+    } else {
+        selectedHallwayId
+            ?.let { hallwayId -> viewState.hallways.firstOrNull { it.id == hallwayId } }
+            ?.adjacentRooms?.toList()?.toSet()
+            .orEmpty()
+    }
     val inspectRoomLabel = stringResource(Res.string.haunted_inspect_room)
     val hallwayActionLabel = stringResource(
         if (selectedHallwayId != null) Res.string.haunted_select_hallway
@@ -98,7 +103,7 @@ internal fun HauntedBoard(
                             hallway = hallway,
                             color = color,
                             playerColors = playerColors,
-                            canSelect = hasPieces && !hallway.isBlocked,
+                            canSelect = viewState.isMyTurn && hasPieces && !hallway.isBlocked,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
                             viewState = viewState,
@@ -123,7 +128,7 @@ internal fun HauntedBoard(
                             hallway = hallway,
                             color = color,
                             playerColors = playerColors,
-                            canSelect = hasPieces && !hallway.isBlocked,
+                            canSelect = viewState.isMyTurn && hasPieces && !hallway.isBlocked,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
                             viewState = viewState,

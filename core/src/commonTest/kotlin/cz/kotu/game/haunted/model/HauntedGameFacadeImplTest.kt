@@ -59,6 +59,22 @@ class HauntedGameFacadeImplTest {
     }
 
     @Test
+    fun outOfTurnInspectFailsWithoutMutatingState() = runTest {
+        val facade = HauntedGameFacadeImpl(playerCount = 2, random = Random(42))
+        val (first, second) = facade.gameState.value.players
+        val before = facade.gameState.value
+
+        // The second player is not active yet.
+        assertTrue(facade.inspectRoom(second, "H_0_0", GridCoord(0, 0), emptyList()).isFailure)
+        assertEquals(before, facade.gameState.value)
+
+        // After the first player inspects, the turn passes to the second.
+        assertTrue(facade.inspectRoom(first, "H_0_0", GridCoord(0, 0), emptyList()).isSuccess)
+        assertEquals(second, facade.gameState.value.activePlayerId)
+        assertTrue(facade.inspectRoom(first, "H_0_0", GridCoord(0, 0), emptyList()).isFailure)
+    }
+
+    @Test
     fun unknownPlayerOrHallwayFails() = runTest {
         val facade = HauntedGameFacadeImpl(playerCount = 2, random = Random(42))
         val player = facade.gameState.value.players.first()
