@@ -11,6 +11,7 @@
     <string name="haunted_player_piece_supply">%1$s&apos;s pieces</string>
     <string name="haunted_no_pieces_remaining">None</string>
     <string name="haunted_supply_piece_accessibility">Supply piece, strength %1$d</string>
+    <string name="haunted_placed_piece_accessibility">Placed piece, strength %1$d</string>
     <string name="haunted_place_piece">Place piece</string>
     <string name="haunted_select_hallway">Select hallway</string>
     <string name="haunted_inspect_room">Inspect room</string>

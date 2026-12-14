@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HallwayOrientation
@@ -94,7 +93,7 @@ internal fun HauntedBoard(
                         HallwayCorridor(
                             hallway = hallway,
                             color = color,
-                            pieceColors = pieceColors(hallway, playerColors),
+                            playerColors = playerColors,
                             canSelect = hasPieces && !hallway.isBlocked,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
@@ -116,7 +115,7 @@ internal fun HauntedBoard(
                         HallwayCorridor(
                             hallway = hallway,
                             color = color,
-                            pieceColors = pieceColors(hallway, playerColors),
+                            playerColors = playerColors,
                             canSelect = hasPieces && !hallway.isBlocked,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
@@ -218,7 +217,7 @@ private fun HallwayCorridor(
     hallway: HallwaySlot,
     modifier: Modifier,
     color: Color,
-    pieceColors: List<Color>,
+    playerColors: Map<HauntedPlayerId, Color>,
     canSelect: Boolean,
     actionLabel: String,
     onClick: () -> Unit,
@@ -235,28 +234,25 @@ private fun HallwayCorridor(
         contentAlignment = Alignment.Center,
     ) {
         if (hallway.pieces.isNotEmpty()) {
-            val pieceLabels = hallway.pieces.mapIndexed { index, piece ->
-                piece.strength.value.toString() to pieceColors[index]
-            }
+            // Placed pieces use the same supply-piece chip style (filled with
+            // the owner's player color), but are not selectable.
             if (hallway.orientation == HallwayOrientation.HORIZONTAL) {
-                Row {
-                    pieceLabels.forEach { (label, pieceColor) ->
-                        Text(
-                            label,
-                            color = pieceColor,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleSmall,
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    hallway.pieces.forEach { piece ->
+                        HauntedSupplyPiece(
+                            piece = piece.strength,
+                            ownerColor = playerColors.getValue(piece.ownerId),
+                            placed = true,
                         )
                     }
                 }
             } else {
-                Column {
-                    pieceLabels.forEach { (label, pieceColor) ->
-                        Text(
-                            label,
-                            color = pieceColor,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleSmall,
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    hallway.pieces.forEach { piece ->
+                        HauntedSupplyPiece(
+                            piece = piece.strength,
+                            ownerColor = playerColors.getValue(piece.ownerId),
+                            placed = true,
                         )
                     }
                 }
@@ -264,10 +260,5 @@ private fun HallwayCorridor(
         }
     }
 }
-
-private fun pieceColors(
-    hallway: HallwaySlot,
-    playerColors: Map<HauntedPlayerId, Color>,
-): List<Color> = hallway.pieces.map { piece -> playerColors.getValue(piece.ownerId) }
 
 private const val CORRIDOR_WEIGHT = 0.18f

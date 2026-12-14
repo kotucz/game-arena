@@ -52,6 +52,7 @@ import gamearena.app.shared.generated.resources.haunted_new_game
 import gamearena.app.shared.generated.resources.haunted_no_pieces_remaining
 import gamearena.app.shared.generated.resources.haunted_other_piece_supplies
 import gamearena.app.shared.generated.resources.haunted_piece_supply
+import gamearena.app.shared.generated.resources.haunted_placed_piece_accessibility
 import gamearena.app.shared.generated.resources.haunted_player_count
 import gamearena.app.shared.generated.resources.haunted_player_piece_supply
 import gamearena.app.shared.generated.resources.haunted_player_screen_title
@@ -304,17 +305,22 @@ private fun HauntedOtherPlayerSupply(
 }
 
 @Composable
-private fun HauntedSupplyPiece(
+internal fun HauntedSupplyPiece(
     piece: PieceStrength,
     ownerColor: Color? = null,
     selected: Boolean = false,
     onSelectedChange: ((Boolean) -> Unit)? = null,
     compact: Boolean = false,
+    placed: Boolean = false,
 ) {
-    val contentDescription = stringResource(
-        Res.string.haunted_supply_piece_accessibility,
-        piece.value,
-    )
+    val contentDescription = if (placed) {
+        stringResource(Res.string.haunted_placed_piece_accessibility, piece.value)
+    } else {
+        stringResource(
+            Res.string.haunted_supply_piece_accessibility,
+            piece.value,
+        )
+    }
     val chipModifier = if (onSelectedChange != null) {
         Modifier.toggleable(
             value = selected,
@@ -355,10 +361,22 @@ private fun HauntedSupplyPiece(
                 else -> MaterialTheme.colorScheme.onSurface
             },
             modifier = Modifier.padding(
-                horizontal = if (compact) 8.dp else 12.dp,
-                vertical = if (compact) 4.dp else 8.dp,
+                horizontal = when {
+                    placed -> 3.dp
+                    compact -> 8.dp
+                    else -> 12.dp
+                },
+                vertical = when {
+                    placed -> 0.dp
+                    compact -> 4.dp
+                    else -> 8.dp
+                },
             ),
-            style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+            style = when {
+                placed -> MaterialTheme.typography.labelSmall
+                compact -> MaterialTheme.typography.bodySmall
+                else -> MaterialTheme.typography.bodyMedium
+            },
             fontWeight = FontWeight.Bold,
         )
     }
