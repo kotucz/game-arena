@@ -17,4 +17,7 @@ class HauntedPlayerGameAdapter(
         selectedPieces: List<PieceStrength>,
     ): Result<Unit> =
         gameFacade.inspectRoom(playerId, hallwayId, room, selectedPieces)
+
+    override suspend fun passTurn(): Result<Unit> =
+        gameFacade.passTurn(playerId)
 }

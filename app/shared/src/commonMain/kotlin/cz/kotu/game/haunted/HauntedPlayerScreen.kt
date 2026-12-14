@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,6 +37,7 @@ import gamearena.app.shared.generated.resources.haunted_gameplay_placeholder
 import gamearena.app.shared.generated.resources.haunted_inspection_prompt
 import gamearena.app.shared.generated.resources.haunted_no_pieces_remaining
 import gamearena.app.shared.generated.resources.haunted_other_piece_supplies
+import gamearena.app.shared.generated.resources.haunted_pass_turn
 import gamearena.app.shared.generated.resources.haunted_piece_supply
 import gamearena.app.shared.generated.resources.haunted_player_piece_supply
 import gamearena.app.shared.generated.resources.haunted_player_screen_title
@@ -96,6 +98,12 @@ internal fun HauntedPlayerScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    Button(
+                        onClick = playerViewModel::passTurn,
+                        enabled = !playerViewModel.actionInProgress,
+                    ) {
+                        Text(stringResource(Res.string.haunted_pass_turn))
+                    }
                 }
                 // Piece supply is public information: show every other player's
                 // remaining pieces individually, but they are not selectable here.

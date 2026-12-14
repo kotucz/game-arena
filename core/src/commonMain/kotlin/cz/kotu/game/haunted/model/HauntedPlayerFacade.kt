@@ -16,4 +16,7 @@ interface HauntedPlayerFacade {
 
     /** One complete turn: assign [selectedPieces] to [hallwayId] and inspect adjacent [room]. */
     suspend fun inspectRoom(hallwayId: String, room: GridCoord, selectedPieces: List<PieceStrength>): Result<Unit>
+
+    /** End this player's turn without inspecting a room. */
+    suspend fun passTurn(): Result<Unit>
 }

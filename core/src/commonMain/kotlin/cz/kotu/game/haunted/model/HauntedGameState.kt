@@ -208,7 +208,7 @@ data class HallwaySlot(
 @ConsistentCopyVisibility
 data class HauntedGameState private constructor(
     val players: List<HauntedPlayerId>,
-    /** The only player allowed to inspect a room: [inspectRoom] advances the turn. */
+    /** The only player allowed to act: [inspectRoom] and [passTurn] advance the turn. */
     val activePlayerId: HauntedPlayerId,
     val pieceSupplies: Map<HauntedPlayerId, List<PieceStrength>>,
     val rooms: List<GridCoord>,
@@ -274,6 +274,18 @@ data class HauntedGameState private constructor(
             revealedRoomCardsByPlayer = revealedRoomCardsByPlayer +
                     (playerId to (playerRevealedCards + (room to roomCard))),
         )
+    }
+
+    /**
+     * Pass the turn without inspecting a room: no pieces are placed and no
+     * room card is revealed. Only the active player may pass.
+     */
+    fun passTurn(playerId: HauntedPlayerId): HauntedGameState {
+        require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
+        require(playerId == activePlayerId) {
+            "Player ${playerId.value} cannot pass out of turn; ${activePlayerId.value} is active."
+        }
+        return copy(activePlayerId = nextActivePlayerId(pieceSupplies))
     }
 
     /**

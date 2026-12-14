@@ -12,4 +12,7 @@ interface HauntedGameFacade {
         room: GridCoord,
         selectedPieces: List<PieceStrength>,
     ): Result<Unit>
+
+    /** End [playerId]'s turn without inspecting a room. */
+    suspend fun passTurn(playerId: HauntedPlayerId): Result<Unit>
 }

@@ -30,6 +30,10 @@ class HauntedGameFacadeImpl(
         update { state -> state.inspectRoom(playerId, hallwayId, room, selectedPieces) }
     }
 
+    override suspend fun passTurn(playerId: HauntedPlayerId): Result<Unit> = mutex.withLock {
+        update { state -> state.passTurn(playerId) }
+    }
+
     private fun update(transform: (HauntedGameState) -> HauntedGameState): Result<Unit> = try {
         _gameState.value = transform(_gameState.value)
         Result.success(Unit)

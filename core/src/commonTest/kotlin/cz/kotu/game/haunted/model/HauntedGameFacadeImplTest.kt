@@ -75,6 +75,29 @@ class HauntedGameFacadeImplTest {
     }
 
     @Test
+    fun passTurnAdvancesWithoutMutatingSuppliesOrHallways() = runTest {
+        val facade = HauntedGameFacadeImpl(playerCount = 2, random = Random(42))
+        val (first, second) = facade.gameState.value.players
+        val before = facade.gameState.value
+
+        // The second player is not active yet.
+        assertTrue(facade.passTurn(second).isFailure)
+        assertEquals(before, facade.gameState.value)
+
+        assertTrue(facade.passTurn(first).isSuccess)
+        val afterPass = facade.gameState.value
+        assertEquals(second, afterPass.activePlayerId)
+        assertEquals(before.pieceSupplies, afterPass.pieceSupplies)
+        assertEquals(before.hallways, afterPass.hallways)
+        assertTrue(facade.passTurn(first).isFailure)
+
+        // The player adapter passes for its bound player only.
+        val adapter = HauntedPlayerGameAdapter(second, facade)
+        assertTrue(adapter.passTurn().isSuccess)
+        assertEquals(first, facade.gameState.value.activePlayerId)
+    }
+
+    @Test
     fun unknownPlayerOrHallwayFails() = runTest {
         val facade = HauntedGameFacadeImpl(playerCount = 2, random = Random(42))
         val player = facade.gameState.value.players.first()

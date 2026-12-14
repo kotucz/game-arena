@@ -88,6 +88,22 @@ internal class HauntedPlayerViewModel(
         }
     }
 
+    /** Pass the turn without inspecting: any hallway/piece selection is discarded. */
+    fun passTurn() {
+        if (actionInProgress || viewState.value?.isMyTurn == false) return
+        viewModelScope.launch {
+            actionInProgress = true
+            errorMessage = null
+            gameFacade.passTurn()
+                .onSuccess {
+                    selectedHallwayId = null
+                    selectedPieceIndexes = emptySet()
+                }
+                .onFailure { error -> errorMessage = error.message }
+            actionInProgress = false
+        }
+    }
+
     /**
      * Cancels this ViewModel's scope when it is no longer owned by a game.
      * [ViewModel.clear] is internal to the lifecycle library, so manually

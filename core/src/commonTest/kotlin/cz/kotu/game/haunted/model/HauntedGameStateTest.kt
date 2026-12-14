@@ -172,6 +172,50 @@ class HauntedGameStateTest {
     }
 
     @Test
+    fun passTurnAdvancesTheTurnWithoutPlacingPiecesOrRevealingACard() {
+        val state = HauntedGameState.create(3)
+        val (first, second, third) = state.players
+
+        // Only the active player may pass.
+        assertFailsWith<IllegalArgumentException> { state.passTurn(second) }
+        assertFailsWith<IllegalArgumentException> { state.passTurn(HauntedPlayerId("unknown")) }
+
+        val afterFirstPass = state.passTurn(first)
+        assertEquals(second, afterFirstPass.activePlayerId)
+        assertEquals(state.pieceSupplies, afterFirstPass.pieceSupplies)
+        assertEquals(state.hallways, afterFirstPass.hallways)
+        assertNull(afterFirstPass.revealedRoomCard(first, GridCoord(0, 0)))
+
+        // Passing again (now out of turn for the first player) is rejected,
+        // while successive passes cycle through every player.
+        assertFailsWith<IllegalArgumentException> { afterFirstPass.passTurn(first) }
+        val afterSecondPass = afterFirstPass.passTurn(second)
+        assertEquals(third, afterSecondPass.activePlayerId)
+        assertEquals(first, afterSecondPass.passTurn(third).activePlayerId)
+    }
+
+    @Test
+    fun passTurnSkipsPlayersWhoHaveRunOutOfPieces() {
+        var state = HauntedGameState.create(2)
+        val (first, second) = state.players
+
+        // The first player spends every piece while the second passes each
+        // turn, so the turn keeps coming back to the first player.
+        repeat(9) {
+            state = state.inspectRoom(first, "H_0_0", GridCoord(0, 0))
+            if (state.activePlayerId == second) {
+                state = state.passTurn(second)
+            }
+        }
+
+        assertEquals(emptyList(), state.pieceSupplies.getValue(first))
+        // With only the second player left holding pieces, passing hands the
+        // turn straight back to them instead of to the exhausted player.
+        assertEquals(second, state.activePlayerId)
+        assertEquals(second, state.passTurn(second).activePlayerId)
+    }
+
+    @Test
     fun turnSkipsPlayersWhoHaveRunOutOfPieces() {
         var state = HauntedGameState.create(3)
 
