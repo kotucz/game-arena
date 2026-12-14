@@ -5,10 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
-import cz.kotu.game.haunted.model.GridCoord
-import cz.kotu.game.haunted.model.HauntedGameState
+import cz.kotu.game.haunted.model.HauntedGameFacade
+import cz.kotu.game.haunted.model.HauntedGameFacadeImpl
+import cz.kotu.game.haunted.model.HauntedPlayerGameAdapter
 import cz.kotu.game.haunted.model.HauntedPlayerId
-import cz.kotu.game.haunted.model.PieceStrength
 import me.tatarka.inject.annotations.Inject
 
 internal data class HauntedLocalPlayer(
@@ -28,18 +28,35 @@ internal enum class HauntedPlayerColor(
     YELLOW("Yellow", Color(0xFFC49000)),
 }
 
-internal data class LocalHauntedGame(
+internal class LocalHauntedGame(
     val generation: Int,
-    val state: HauntedGameState,
+    facade: HauntedGameFacade,
     val players: List<HauntedLocalPlayer>,
-)
+) {
+    // One ViewModel per player, created with the game and owned by the
+    // multi-player ViewModel; panels receive the instance for their player
+    // instead of looking one up via the Compose viewModel() factory.
+    val playerViewModels: Map<HauntedPlayerId, HauntedPlayerViewModel> =
+        players.associate { player ->
+            player.id to HauntedPlayerViewModel(
+                HauntedPlayerGameAdapter(player.id, facade),
+            )
+        }
+
+    fun playerViewModel(playerId: HauntedPlayerId): HauntedPlayerViewModel =
+        playerViewModels.getValue(playerId)
+
+    fun clearPlayerViewModels() {
+        playerViewModels.values.forEach { it.release() }
+    }
+}
 
 @Inject
 class HauntedMultiPlayerViewModel : ViewModel() {
     internal var game by mutableStateOf(createLocalGame(generation = 0, playerCount = DEFAULT_PLAYER_COUNT))
         private set
 
-    var selectedPlayerId by mutableStateOf(game.state.players.first())
+    var selectedPlayerId by mutableStateOf(game.players.first().id)
         private set
 
     var showSideBySide by mutableStateOf(false)
@@ -47,34 +64,31 @@ class HauntedMultiPlayerViewModel : ViewModel() {
 
     fun startNewGame(playerCount: Int) {
         val nextGame = createLocalGame(game.generation + 1, playerCount)
+        game.clearPlayerViewModels()
         game = nextGame
-        selectedPlayerId = nextGame.state.players.first()
+        selectedPlayerId = nextGame.players.first().id
     }
 
     fun selectPlayer(playerId: HauntedPlayerId) {
-        require(game.state.players.any { it == playerId })
+        require(game.players.any { it.id == playerId })
         selectedPlayerId = playerId
-    }
-
-    fun selectHallway(playerId: HauntedPlayerId, hallwayId: String) {
-        game = game.copy(state = game.state.selectHallway(playerId, hallwayId))
-    }
-
-    fun inspectRoom(playerId: HauntedPlayerId, room: GridCoord, selectedPieces: List<PieceStrength>) {
-        game = game.copy(state = game.state.inspectRoom(playerId, room, selectedPieces))
     }
 
     fun updateLayout(show: Boolean) {
         showSideBySide = show
     }
+
+    override fun onCleared() {
+        game.clearPlayerViewModels()
+    }
 }
 
 private fun createLocalGame(generation: Int, playerCount: Int): LocalHauntedGame {
-    val state = HauntedGameState.create(playerCount)
+    val facade = HauntedGameFacadeImpl(playerCount = playerCount)
     return LocalHauntedGame(
         generation = generation,
-        state = state,
-        players = state.players.mapIndexed { index, id ->
+        facade = facade,
+        players = facade.gameState.value.players.mapIndexed { index, id ->
             HauntedLocalPlayer(id, HauntedPlayerColor.entries[index])
         },
     )

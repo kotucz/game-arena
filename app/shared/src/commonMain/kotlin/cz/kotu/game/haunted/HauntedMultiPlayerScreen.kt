@@ -22,11 +22,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerId
 import cz.kotu.game.haunted.model.PieceStrength
@@ -135,15 +132,7 @@ fun HauntedMultiPlayerScreen(
                 itemKey = { "${game.generation}:${it.id.value}" },
                 modifier = Modifier.weight(1f),
             ) { player ->
-                HauntedPlayerPanel(
-                    player, game.state, playerColors,
-                    onSelectHallway = { hallwayId ->
-                        viewModel.selectHallway(player.id, hallwayId)
-                    },
-                    onInspectRoom = { room, selectedPieces ->
-                        viewModel.inspectRoom(player.id, room, selectedPieces)
-                    },
-                )
+                HauntedPlayerPanel(player, game.playerViewModel(player.id), playerColors)
             }
         } else {
             Text(stringResource(Res.string.haunted_viewing_as))
@@ -162,12 +151,8 @@ fun HauntedMultiPlayerScreen(
             key(selectedPlayerId) {
                 HauntedPlayerPanel(
                     selectedPlayer,
-                    game.state,
+                    game.playerViewModel(selectedPlayer.id),
                     playerColors,
-                    onSelectHallway = { hallwayId -> viewModel.selectHallway(selectedPlayer.id, hallwayId) },
-                    onInspectRoom = { room, selectedPieces ->
-                        viewModel.inspectRoom(selectedPlayer.id, room, selectedPieces)
-                    },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -178,12 +163,11 @@ fun HauntedMultiPlayerScreen(
 @Composable
 private fun HauntedPlayerPanel(
     player: HauntedLocalPlayer,
-    gameState: HauntedGameState,
+    playerViewModel: HauntedPlayerViewModel,
     playerColors: Map<HauntedPlayerId, Color>,
-    onSelectHallway: (String) -> Unit,
-    onInspectRoom: (GridCoord, List<PieceStrength>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val gameState by playerViewModel.gameState.collectAsState()
     val pieceSupply = gameState.pieceSupplies.getValue(player.id)
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -198,12 +182,6 @@ private fun HauntedPlayerPanel(
                 text = stringResource(Res.string.haunted_player_screen_title, player.displayName),
                 style = MaterialTheme.typography.titleLarge,
             )
-            // Selected pieces are placed when the room inspection is committed;
-            // the selection resets whenever this player's supply changes
-            // (e.g. after a successful placement).
-            var selectedPieceIndexes by remember(player.id, pieceSupply) {
-                mutableStateOf(emptySet<Int>())
-            }
             Text(
                 text = stringResource(Res.string.haunted_piece_supply),
                 style = MaterialTheme.typography.bodyMedium,
@@ -222,13 +200,9 @@ private fun HauntedPlayerPanel(
                     pieceSupply.forEachIndexed { index, piece ->
                         HauntedSupplyPiece(
                             piece = piece,
-                            selected = index in selectedPieceIndexes,
+                            selected = index in playerViewModel.selectedPieceIndexes,
                             onSelectedChange = { selected ->
-                                selectedPieceIndexes = if (selected) {
-                                    selectedPieceIndexes + index
-                                } else {
-                                    selectedPieceIndexes - index
-                                }
+                                playerViewModel.setPieceSelected(index, selected)
                             },
                         )
                     }
@@ -247,13 +221,8 @@ private fun HauntedPlayerPanel(
                         gameState = gameState,
                         playerId = player.id,
                         playerColors = playerColors,
-                        onSelectHallway = onSelectHallway,
-                        onInspectRoom = { room ->
-                            onInspectRoom(
-                                room,
-                                selectedPieceIndexes.sorted().map { pieceSupply[it] },
-                            )
-                        },
+                        onSelectHallway = playerViewModel::selectHallway,
+                        onInspectRoom = playerViewModel::inspectRoom,
                         modifier = Modifier.size(boardSize),
                     )
                     HauntedRoomCardBoard(
@@ -264,7 +233,7 @@ private fun HauntedPlayerPanel(
                 }
             }
             Text(
-                text = stringResource(
+                text = playerViewModel.errorMessage ?: stringResource(
                     when {
                         gameState.pendingRoomInspection?.playerId == player.id -> Res.string.haunted_inspection_prompt
                         gameState.pendingRoomInspection != null -> Res.string.haunted_inspection_waiting
