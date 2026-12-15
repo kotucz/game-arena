@@ -98,6 +98,46 @@ class HauntedGameFacadeImplTest {
     }
 
     @Test
+    fun replacingOpponentHallwayNeedsDoubleStrengthAndReturnsPiecesToSupply() = runTest {
+        val facade = HauntedGameFacadeImpl(playerCount = 2, random = Random(42))
+        val (first, second) = facade.gameState.value.players
+        val startingSupply = facade.gameState.value.pieceSupplies.getValue(first)
+
+        // The first player holds H_0_0 with a TWO; the second's TWO is not double.
+        assertTrue(
+            facade.inspectRoom(first, "H_0_0", GridCoord(0, 0), listOf(PieceStrength.TWO)).isSuccess,
+        )
+        val beforeReplacement = facade.gameState.value
+        assertTrue(
+            facade.inspectRoom(second, "H_0_0", GridCoord(1, 0), listOf(PieceStrength.TWO)).isFailure,
+        )
+        assertEquals(beforeReplacement, facade.gameState.value)
+
+        // A FOUR is exactly double: it replaces, and the TWO returns to supply.
+        assertTrue(
+            facade.inspectRoom(second, "H_0_0", GridCoord(1, 0), listOf(PieceStrength.FOUR)).isSuccess,
+        )
+        val state = facade.gameState.value
+        assertEquals(
+            listOf(PieceStrength.FOUR),
+            state.hallways.first { it.id == "H_0_0" }.pieces.map(PlacedPiece::strength),
+        )
+        assertEquals(startingSupply, state.pieceSupplies.getValue(first))
+
+        // A player may not enter a hallway already holding their own pieces:
+        // the first player now holds H_0_1, so retrying it fails unchanged.
+        assertTrue(
+            facade.inspectRoom(first, "H_0_1", GridCoord(0, 1), listOf(PieceStrength.ONE)).isSuccess,
+        )
+        assertTrue(facade.passTurn(second).isSuccess)
+        val beforeOwnHallwayRetry = facade.gameState.value
+        assertTrue(
+            facade.inspectRoom(first, "H_0_1", GridCoord(1, 1), listOf(PieceStrength.FOUR)).isFailure,
+        )
+        assertEquals(beforeOwnHallwayRetry, facade.gameState.value)
+    }
+
+    @Test
     fun unknownPlayerOrHallwayFails() = runTest {
         val facade = HauntedGameFacadeImpl(playerCount = 2, random = Random(42))
         val player = facade.gameState.value.players.first()

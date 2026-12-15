@@ -225,6 +225,11 @@ data class HauntedGameState private constructor(
      * inspect adjacent [room]. Hallway/piece choices are made client-side; only this
      * combined action crosses the client/game boundary, so no hallway
      * selection is ever stored in the shared game state.
+     *
+     * A player may not place in a hallway that already contains their own
+     * pieces. Placing in a hallway held by another player requires at least
+     * twice the total strength of the pieces already there; on success those
+     * pieces leave the hallway and return to their owner's supply.
      */
     fun inspectRoom(
         playerId: HauntedPlayerId,
@@ -253,7 +258,25 @@ data class HauntedGameState private constructor(
                 "Player does not have a $strength piece left: ${playerId.value}"
             }
         }
-        val firstPieceNumber = hallways.sumOf { slot -> slot.pieces.count { it.ownerId == playerId } } + 1
+        // A hallway already holding this player's pieces is off limits to them.
+        require(hallway.strengthOf(playerId) == 0) {
+            "Player ${playerId.value} already has pieces in hallway ${hallway.id}."
+        }
+        // Taking a hallway from another player requires at least double the
+        // strength already placed there; the displaced pieces return to supply.
+        val displacedPieces = hallway.pieces.filter { it.ownerId != playerId }
+        val requiredStrength = 2 * displacedPieces.sumOf { it.strength.value }
+        val placedStrength = piecesToPlace.sumOf { it.value }
+        require(placedStrength >= requiredStrength) {
+            "Replacing pieces in hallway ${hallway.id} requires strength at least $requiredStrength, " +
+                    "but player ${playerId.value} placed $placedStrength."
+        }
+        // Number from the highest live piece number: pieces returned to a
+        // supply and placed again must not reuse the ID of a piece still out.
+        val firstPieceNumber = hallways.flatMap { slot -> slot.pieces }
+            .filter { it.ownerId == playerId }
+            .maxOfOrNull { it.id.substringAfterLast("-").toIntOrNull() ?: 0 }
+            ?.plus(1) ?: 1
         val pieces = piecesToPlace.mapIndexed { index, strength ->
             PlacedPiece(
                 id = "haunted-piece-${playerId.value}-${firstPieceNumber + index}",
@@ -263,13 +286,21 @@ data class HauntedGameState private constructor(
         }
         val roomCard = roomCardsByRoom.getValue(room)
         val playerRevealedCards = revealedRoomCardsByPlayer.getValue(playerId)
-        val updatedSupplies = pieceSupplies + (playerId to remainingSupply)
+        val updatedSupplies = (pieceSupplies + (playerId to remainingSupply)).toMutableMap()
+        displacedPieces.groupBy { it.ownerId }.forEach { (ownerId, ownerPieces) ->
+            val restoredSupply = updatedSupplies[ownerId].orEmpty() + ownerPieces.map { it.strength }
+            updatedSupplies[ownerId] = restoredSupply.sortedBy { it.value }
+        }
 
         return copy(
             activePlayerId = nextActivePlayerId(updatedSupplies),
             pieceSupplies = updatedSupplies,
             hallways = hallways.map { slot ->
-                if (slot.id == hallway.id) slot.copy(pieces = slot.pieces + pieces) else slot
+                if (slot.id == hallway.id) {
+                    slot.copy(pieces = slot.pieces.filter { it.ownerId == playerId } + pieces)
+                } else {
+                    slot
+                }
             },
             revealedRoomCardsByPlayer = revealedRoomCardsByPlayer +
                     (playerId to (playerRevealedCards + (room to roomCard))),

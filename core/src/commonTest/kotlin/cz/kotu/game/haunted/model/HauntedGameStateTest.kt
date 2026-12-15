@@ -110,12 +110,15 @@ class HauntedGameStateTest {
         val placedStrengths = mutableListOf<PieceStrength>()
 
         // Turns alternate between the players, so the other player spends
-        // their turns in a hallway of their own while [player] empties their
-        // supply piece by piece in H_0_0.
-        repeat(9) {
-            state = state.inspectRoom(player, "H_0_0", GridCoord(0, 0))
-            placedStrengths += state.hallways.first { it.id == "H_0_0" }.pieces.last().strength
-            state = state.inspectRoom(otherPlayer, "H_0_1", GridCoord(0, 1))
+        // their turns in hallways of their own while [player] empties their
+        // supply piece by piece, each time in a fresh hallway (a hallway
+        // holding a player's own pieces may not be chosen again).
+        repeat(9) { index ->
+            val playerHallway = state.hallways[index]
+            state = state.inspectRoom(player, playerHallway.id, playerHallway.adjacentRooms.first)
+            placedStrengths += state.hallways.first { it.id == playerHallway.id }.pieces.last().strength
+            val otherHallway = state.hallways[9 + index]
+            state = state.inspectRoom(otherPlayer, otherHallway.id, otherHallway.adjacentRooms.first)
         }
 
         assertEquals(
@@ -133,7 +136,7 @@ class HauntedGameStateTest {
             placedStrengths,
         )
         assertEquals(emptyList(), state.pieceSupplies.getValue(player))
-        assertEquals(9, state.hallways.first { it.id == "H_0_0" }.pieces.size)
+        assertEquals(9, state.hallways.flatMap { it.pieces }.count { it.ownerId == player })
         assertEquals(18, state.hallways.flatMap { it.pieces }.map { it.id }.distinct().size)
         assertEquals(9, initialState.pieceSupplies.getValue(player).size)
         assertEquals(emptyList(), initialState.hallways.first { it.id == "H_0_0" }.pieces)
@@ -199,10 +202,12 @@ class HauntedGameStateTest {
         var state = HauntedGameState.create(2)
         val (first, second) = state.players
 
-        // The first player spends every piece while the second passes each
-        // turn, so the turn keeps coming back to the first player.
-        repeat(9) {
-            state = state.inspectRoom(first, "H_0_0", GridCoord(0, 0))
+        // The first player spends every piece (in a fresh hallway each turn)
+        // while the second passes each turn, so the turn keeps coming back
+        // to the first player.
+        repeat(9) { index ->
+            val hallway = state.hallways[index]
+            state = state.inspectRoom(first, hallway.id, hallway.adjacentRooms.first)
             if (state.activePlayerId == second) {
                 state = state.passTurn(second)
             }
@@ -218,22 +223,114 @@ class HauntedGameStateTest {
     @Test
     fun turnSkipsPlayersWhoHaveRunOutOfPieces() {
         var state = HauntedGameState.create(3)
+        val (first, second, third) = state.players
 
-        // Play until nobody has pieces left; exhausted players are skipped
-        // instead of becoming active with no legal inspection to make.
-        var turns = 0
-        while (state.pieceSupplies.values.any { it.isNotEmpty() }) {
+        // The first player spends every piece in a fresh hallway each turn
+        // while the others pass; exhausted players are skipped instead of
+        // becoming active with no legal inspection to make.
+        repeat(9) { index ->
             assertTrue(
                 state.pieceSupplies.getValue(state.activePlayerId).isNotEmpty(),
-                "Active player ${state.activePlayerId} has no pieces on turn $turns",
+                "Active player ${state.activePlayerId} has no pieces",
             )
-            state = state.inspectRoom(state.activePlayerId, "H_0_0", GridCoord(0, 0))
-            turns++
-            check(turns <= 27) { "Game should end after 3 players spent 9 pieces each." }
+            val hallway = state.hallways[index]
+            state = state.inspectRoom(first, hallway.id, hallway.adjacentRooms.first)
+            state = state.passTurn(state.activePlayerId)
+            state = state.passTurn(state.activePlayerId)
         }
 
-        assertEquals(27, turns)
-        state.pieceSupplies.values.forEach { assertEquals(emptyList(), it) }
+        assertEquals(emptyList(), state.pieceSupplies.getValue(first))
+        // The turn now cycles between the two remaining players, skipping
+        // the exhausted first player.
+        assertEquals(second, state.activePlayerId)
+        assertEquals(third, state.passTurn(second).activePlayerId)
+        assertEquals(second, state.passTurn(second).passTurn(third).activePlayerId)
+    }
+
+    @Test
+    fun inspectRoomRejectsHallwayThatAlreadyContainsOwnPieces() {
+        val state = HauntedGameState.create(2)
+        val (first, second) = state.players
+
+        var afterFirst = state.inspectRoom(first, "H_0_0", GridCoord(0, 0), listOf(PieceStrength.ONE))
+        afterFirst = afterFirst.inspectRoom(second, "H_0_1", GridCoord(0, 1))
+
+        // Even a FOUR (which would double the ONE already there) may not be
+        // added to a hallway holding the first player's own pieces.
+        assertFailsWith<IllegalArgumentException> {
+            afterFirst.inspectRoom(first, "H_0_0", GridCoord(1, 0), listOf(PieceStrength.FOUR))
+        }
+        // The rejected turn does not pass play: the first player can still
+        // inspect from a different hallway.
+        val afterRetry = afterFirst.inspectRoom(first, "H_0_2", GridCoord(0, 2))
+        assertEquals(second, afterRetry.activePlayerId)
+        assertEquals(1, afterRetry.hallways.first { it.id == "H_0_0" }.pieces.size)
+    }
+
+    @Test
+    fun replacingOpponentPiecesRequiresAtLeastDoubleAndReturnsThemToSupply() {
+        val initialState = HauntedGameState.create(2)
+        val (first, second) = initialState.players
+
+        // The first player holds H_0_0 with a single TWO (strength 2).
+        val afterFirst = initialState.inspectRoom(first, "H_0_0", GridCoord(0, 0), listOf(PieceStrength.TWO))
+        assertEquals(8, afterFirst.pieceSupplies.getValue(first).size)
+
+        // Less than double (2 < 4) cannot replace it, and the turn stays.
+        assertFailsWith<IllegalArgumentException> {
+            afterFirst.inspectRoom(second, "H_0_0", GridCoord(1, 0), listOf(PieceStrength.TWO))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            afterFirst.inspectRoom(second, "H_0_0", GridCoord(1, 0), listOf(PieceStrength.ONE, PieceStrength.ONE))
+        }
+
+        // Exactly double (4) replaces: the TWO returns to the first player's
+        // supply (restoring their full starting supply, in supply order) and
+        // only the second player's FOUR remains in the hallway.
+        val afterReplacement =
+            afterFirst.inspectRoom(second, "H_0_0", GridCoord(1, 0), listOf(PieceStrength.FOUR))
+        val hallway = afterReplacement.hallways.first { it.id == "H_0_0" }
+        assertEquals(listOf(PieceStrength.FOUR), hallway.pieces.map { it.strength })
+        assertEquals(listOf(second), hallway.pieces.map { it.ownerId })
+        assertEquals(initialState.pieceSupplies.getValue(first), afterReplacement.pieceSupplies.getValue(first))
+        assertEquals(8, afterReplacement.pieceSupplies.getValue(second).size)
+        assertEquals(first, afterReplacement.activePlayerId)
+    }
+
+    @Test
+    fun replacingWithMoreThanDoubleAlsoReturnsOpponentPieces() {
+        val state = HauntedGameState.create(2)
+        val (first, second) = state.players
+
+        // The first player holds H_0_0 with a ONE; FOUR + ONE (5 >= 2) replaces it.
+        var game = state.inspectRoom(first, "H_0_0", GridCoord(0, 0), listOf(PieceStrength.ONE))
+        game = game.inspectRoom(second, "H_0_0", GridCoord(1, 0), listOf(PieceStrength.FOUR, PieceStrength.ONE))
+
+        assertEquals(
+            listOf(PieceStrength.FOUR, PieceStrength.ONE),
+            game.hallways.first { it.id == "H_0_0" }.pieces.map { it.strength },
+        )
+        assertEquals(state.pieceSupplies.getValue(first), game.pieceSupplies.getValue(first))
+    }
+
+    @Test
+    fun returnedPiecesCanBePlacedAgainWithoutReusingLivePieceIds() {
+        val state = HauntedGameState.create(2)
+        val (first, second) = state.players
+
+        // First player places in H_0_0 (#1) and later in H_0_1 (#2).
+        var game = state.inspectRoom(first, "H_0_0", GridCoord(0, 0), listOf(PieceStrength.ONE))
+        game = game.inspectRoom(second, "H_0_2", GridCoord(0, 2), listOf(PieceStrength.ONE))
+        game = game.inspectRoom(first, "H_0_1", GridCoord(0, 1), listOf(PieceStrength.ONE))
+        // Second player replaces the first player's ONE in H_0_0 with a TWO;
+        // the ONE returns to the first player's supply.
+        game = game.inspectRoom(second, "H_0_0", GridCoord(1, 0), listOf(PieceStrength.TWO))
+        // The first player places again (the returned ONE is first in supply).
+        game = game.inspectRoom(first, "H_0_3", GridCoord(0, 3))
+
+        val placedIds = game.hallways.flatMap { it.pieces }.map { it.id }
+        assertEquals(4, placedIds.size)
+        assertEquals(placedIds.size, placedIds.toSet().size)
     }
 
     @Test
@@ -402,8 +499,26 @@ class HauntedGameStateTest {
 
         GridCoord.all.forEachIndexed { index, room ->
             val player = state.players[index % state.players.size]
-            val hallway = state.hallways.first { room in it.adjacentRooms.toList() }
-            state = state.inspectRoom(player, hallway.id, room)
+            // Prefer a fresh hallway per room: occupied hallways may not be
+            // reused by their owner. The last room(s) may have no fresh
+            // hallway left, so fall back to replacing another player's
+            // hallway with at least double its strength.
+            val hallway = state.hallways.firstOrNull {
+                room in it.adjacentRooms.toList() && it.pieces.isEmpty()
+            } ?: state.hallways.first {
+                room in it.adjacentRooms.toList() && it.pieces.isNotEmpty() &&
+                        it.pieces.all { piece -> piece.ownerId != player }
+            }
+            val requiredStrength = 2 * hallway.totalStrength()
+            val selectedPieces = buildList {
+                var placedStrength = 0
+                for (strength in state.pieceSupplies.getValue(player).sortedByDescending { it.value }) {
+                    if (placedStrength >= requiredStrength) break
+                    add(strength)
+                    placedStrength += strength.value
+                }
+            }
+            state = state.inspectRoom(player, hallway.id, room, selectedPieces)
             revealedCards[room] = state.revealedRoomCard(player, room)!!
         }
 

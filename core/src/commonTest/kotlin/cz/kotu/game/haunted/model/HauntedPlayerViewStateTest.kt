@@ -12,12 +12,12 @@ class HauntedPlayerViewStateTest {
     private val roomA = GridCoord(0, 0)
     private val roomB = GridCoord(1, 0)
 
-    /** Player 1 reveals [roomA]; player 2 reveals [roomB] in the same hallway row. */
+    /** Player 1 reveals [roomA]; player 2 reveals [roomB] from a different hallway. */
     private fun revealedState(): Pair<HauntedGameState, Pair<HauntedPlayerId, HauntedPlayerId>> {
         val state = HauntedGameState.create(playerCount = 2, random = Random(42))
         val (player1, player2) = state.players
         val afterP1 = state.inspectRoom(player1, "H_0_0", roomA, listOf(PieceStrength.TWO))
-        val afterP2 = afterP1.inspectRoom(player2, "H_0_0", roomB, listOf(PieceStrength.ONE))
+        val afterP2 = afterP1.inspectRoom(player2, "H_1_0", roomB, listOf(PieceStrength.ONE))
         return afterP2 to (player1 to player2)
     }
 

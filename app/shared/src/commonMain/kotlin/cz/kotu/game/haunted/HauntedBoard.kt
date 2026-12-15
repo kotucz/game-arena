@@ -103,7 +103,8 @@ internal fun HauntedBoard(
                             hallway = hallway,
                             color = color,
                             playerColors = playerColors,
-                            canSelect = viewState.isMyTurn && hasPieces && !hallway.isBlocked,
+                            canSelect = viewState.isMyTurn && hasPieces && !hallway.isBlocked &&
+                                    hallway.strengthOf(viewState.playerId) == 0,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
                             viewState = viewState,
@@ -128,7 +129,8 @@ internal fun HauntedBoard(
                             hallway = hallway,
                             color = color,
                             playerColors = playerColors,
-                            canSelect = viewState.isMyTurn && hasPieces && !hallway.isBlocked,
+                            canSelect = viewState.isMyTurn && hasPieces && !hallway.isBlocked &&
+                                    hallway.strengthOf(viewState.playerId) == 0,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
                             viewState = viewState,

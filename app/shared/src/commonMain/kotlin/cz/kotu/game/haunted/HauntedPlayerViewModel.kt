@@ -61,6 +61,10 @@ internal class HauntedPlayerViewModel(
 
     fun selectHallway(hallwayId: String) {
         if (actionInProgress || viewState.value?.isMyTurn == false) return
+        // A hallway already holding this player's pieces may not be chosen
+        // again; the board disables it too, and the core rejects it.
+        val hallway = viewState.value?.hallways?.firstOrNull { it.id == hallwayId }
+        if (hallway != null && hallway.strengthOf(playerId) > 0) return
         errorMessage = null
         selectedHallwayId = hallwayId
     }
