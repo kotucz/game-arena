@@ -11,12 +11,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -147,6 +154,7 @@ internal fun HauntedBoard(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HauntedRoom(
     room: GridCoord,
@@ -157,72 +165,101 @@ private fun HauntedRoom(
     onInspectRoom: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier.clickable(
-            enabled = canInspect,
-            onClickLabel = inspectRoomLabel,
-            role = Role.Button,
-            onClick = onInspectRoom,
-        ),
-        shape = RoundedCornerShape(8.dp),
-        color = if (canInspect) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(text = "${room.row + 1}.${room.col + 1}", style = MaterialTheme.typography.labelLarge)
-            roomCard?.let { card ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = card.pointer.icon,
-                        contentDescription = card.pointer.name,
-                        modifier = Modifier.rotate(if (card.pointer == RoomCardPointer.MIRROR) 90f else 0f),
-                    )
-                    RoomCardFindIcon(
-                        find = card.find,
-                        contentDescription = stringResource(
-                            when (card.find) {
-                                RoomCardFind.GEM -> Res.string.haunted_gem
-                                RoomCardFind.CURSE -> Res.string.haunted_curse
-                            },
-                        ),
-                    )
+    val gemLabel = stringResource(Res.string.haunted_gem)
+    val curseLabel = stringResource(Res.string.haunted_curse)
+    val tooltipLines = buildList {
+        roomCard?.let { card ->
+            add(stringResource(Res.string.haunted_room_card, card.id))
+        }
+        if (knownFinds.isNotEmpty()) {
+            add(stringResource(Res.string.haunted_room_content))
+            knownFinds.forEach { knownFind ->
+                val findLabel = when (knownFind.find) {
+                    RoomCardFind.GEM -> gemLabel
+                    RoomCardFind.CURSE -> curseLabel
                 }
-                Text(
-                    text = stringResource(Res.string.haunted_room_card, card.id),
-                    style = MaterialTheme.typography.labelSmall,
+                add(
+                    stringResource(
+                        Res.string.haunted_room_find_from,
+                        findLabel,
+                        knownFind.sourceRoom.row + 1,
+                        knownFind.sourceRoom.col + 1,
+                    ),
                 )
             }
-            if (knownFinds.isNotEmpty()) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(Res.string.haunted_room_content),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                    knownFinds.forEach { knownFind ->
-                        val findLabel = stringResource(
-                            when (knownFind.find) {
-                                RoomCardFind.GEM -> Res.string.haunted_gem
-                                RoomCardFind.CURSE -> Res.string.haunted_curse
+        }
+    }
+
+    val roomSurface: @Composable (Modifier) -> Unit = { surfaceModifier ->
+        Surface(
+            modifier = surfaceModifier.clickable(
+                enabled = canInspect,
+                onClickLabel = inspectRoomLabel,
+                role = Role.Button,
+                onClick = onInspectRoom,
+            ),
+            shape = RoundedCornerShape(8.dp),
+            color = if (canInspect) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+            ) {
+                Text(text = "${room.row + 1}.${room.col + 1}", style = MaterialTheme.typography.labelLarge)
+                roomCard?.let { card ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = card.pointer.icon,
+                            contentDescription = card.pointer.name,
+                            modifier = Modifier.rotate(if (card.pointer == RoomCardPointer.MIRROR) 90f else 0f),
+                        )
+                        RoomCardFindIcon(
+                            find = card.find,
+                            contentDescription = when (card.find) {
+                                RoomCardFind.GEM -> gemLabel
+                                RoomCardFind.CURSE -> curseLabel
                             },
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    }
+                }
+                if (knownFinds.isNotEmpty()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        knownFinds.forEach { knownFind ->
                             RoomCardFindIcon(
                                 find = knownFind.find,
-                                contentDescription = null,
+                                contentDescription = when (knownFind.find) {
+                                    RoomCardFind.GEM -> gemLabel
+                                    RoomCardFind.CURSE -> curseLabel
+                                },
                                 modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = stringResource(
-                                    Res.string.haunted_room_find_from,
-                                    findLabel,
-                                    knownFind.sourceRoom.row + 1,
-                                    knownFind.sourceRoom.col + 1,
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
                             )
                         }
                     }
                 }
+            }
+        }
+    }
+
+    Box(modifier = modifier) {
+        if (tooltipLines.isEmpty()) {
+            roomSurface(Modifier.fillMaxSize())
+        } else {
+            val tooltipState = rememberTooltipState()
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+                tooltip = {
+                    PlainTooltip {
+                        Text(tooltipLines.joinToString("\n"))
+                    }
+                },
+                state = tooltipState,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                roomSurface(Modifier.fillMaxSize())
             }
         }
     }
