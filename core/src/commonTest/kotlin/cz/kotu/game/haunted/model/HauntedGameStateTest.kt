@@ -712,4 +712,83 @@ class HauntedGameStateTest {
             HauntedGameState.create(HauntedGameState.MAX_PLAYER_COUNT + 1)
         }
     }
+
+    @Test
+    fun scoresRequireGameOver() {
+        val state = HauntedGameState.create(2)
+        assertFailsWith<IllegalArgumentException> { state.scores() }
+    }
+
+    @Test
+    fun scoresDistributeGemPointsByOccupiedHallwayCountIgnoringPieceStrength() {
+        val mirrorGem = RoomCard(RoomCardSet.B, RoomCardPointer.MIRROR, RoomCardFind.GEM)
+        val roomCards = GridCoord.all.associateWith { mirrorGem }
+        var state = HauntedGameState.create(playerCount = 2, roomCardsByRoom = roomCards)
+        val (first, second) = state.players
+
+        // First occupies 2 hallways adjacent to (1, 1) with strength 1 each;
+        // second occupies 1 hallway adjacent to (1, 1) with strength 4.
+        state = state.inspectRoom(first, "H_0_1", GridCoord(1, 1), state.piecesFor(first, listOf(PieceStrength.ONE)))
+        state = state.inspectRoom(second, "V_1_0", GridCoord(1, 1), state.piecesFor(second, listOf(PieceStrength.FOUR)))
+        state = state.inspectRoom(first, "H_1_1", GridCoord(1, 1), state.piecesFor(first, listOf(PieceStrength.ONE)))
+        state = state.passTurn(second).passTurn(first)
+        assertTrue(state.isGameOver)
+
+        val scores = state.scores()
+        // Gem rooms with occupied adjacent hallways:
+        // (0, 1): H_0_1 (first) -> 12
+        // (1, 0): V_1_0 (second) -> 12
+        // (1, 1): H_0_1 (first), H_1_1 (first), V_1_0 (second) -> 8 to first, 4 to second
+        // (2, 1): H_1_1 (first) -> 12
+        // Total gem points: first = 12 + 8 + 12 = 32, second = 12 + 4 = 16.
+        // Remaining supply strength: first = 18 - 2 = 16 (x4 = 64), second = 18 - 4 = 14 (x4 = 56).
+        assertEquals(HauntedPlayerScore(first, gemPoints = 32, supplyPoints = 64), scores[first])
+        assertEquals(HauntedPlayerScore(second, gemPoints = 16, supplyPoints = 56), scores[second])
+    }
+
+    @Test
+    fun scoresIgnorePiecesInHallwaysAdjacentToCursedRoom() {
+        val mirrorGem = RoomCard(RoomCardSet.B, RoomCardPointer.MIRROR, RoomCardFind.GEM)
+        val mirrorCurse = RoomCard(RoomCardSet.D, RoomCardPointer.MIRROR, RoomCardFind.CURSE)
+        // (3, 0) MIRROR points to (0, 0), placing a curse in (0, 0).
+        val roomCards = GridCoord.all.associateWith { room ->
+            if (room == GridCoord(3, 0)) mirrorCurse else mirrorGem
+        }
+        var state = HauntedGameState.create(playerCount = 2, roomCardsByRoom = roomCards)
+        val (first, second) = state.players
+
+        // H_0_0 is between cursed (0, 0) and gem (1, 0); first collects 0 points from it.
+        // H_1_0 is between gem (1, 0) and gem (2, 0); second collects all 24 gem points.
+        state = state.inspectRoom(first, "H_0_0", GridCoord(1, 0), state.piecesFor(first, listOf(PieceStrength.ONE)))
+        state = state.inspectRoom(second, "H_1_0", GridCoord(1, 0), state.piecesFor(second, listOf(PieceStrength.ONE)))
+        state = state.passTurn(first).passTurn(second)
+        assertTrue(state.isGameOver)
+
+        val scores = state.scores()
+        assertEquals(0, scores.getValue(first).gemPoints)
+        assertEquals(24, scores.getValue(second).gemPoints)
+    }
+
+    @Test
+    fun scoresComputeSupplyPointsByPlayerCount() {
+        assertEquals(4, HauntedGameState.supplyPointsPerStrength(2))
+        assertEquals(3, HauntedGameState.supplyPointsPerStrength(3))
+        assertEquals(2, HauntedGameState.supplyPointsPerStrength(4))
+        assertEquals(1, HauntedGameState.supplyPointsPerStrength(5))
+
+        // Starting supply strength is 4*1 + 3*2 + 2*4 = 18.
+        val expectedSupplyPoints = mapOf(2 to 72, 3 to 54, 4 to 36)
+        expectedSupplyPoints.forEach { (playerCount, expectedPoints) ->
+            var state = HauntedGameState.create(playerCount)
+            repeat(playerCount) {
+                state = state.passTurn(state.activePlayerId)
+            }
+            assertTrue(state.isGameOver)
+            state.scores().values.forEach { score ->
+                assertEquals(0, score.gemPoints)
+                assertEquals(expectedPoints, score.supplyPoints)
+                assertEquals(expectedPoints, score.totalPoints)
+            }
+        }
+    }
 }

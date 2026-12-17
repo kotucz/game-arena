@@ -24,6 +24,7 @@ data class HauntedPlayerViewState(
     val revealedRoomCards: Map<GridCoord, RoomCard>,
     val knownRoomFindsByRoom: Map<GridCoord, List<KnownRoomFind>>,
     val isGameOver: Boolean = false,
+    val scores: Map<HauntedPlayerId, HauntedPlayerScore>? = null,
 ) {
     /** True when the game is still active and it is this player's turn to act. */
     val isMyTurn: Boolean
@@ -64,5 +65,6 @@ fun HauntedGameState.toPlayerViewState(playerId: HauntedPlayerId): HauntedPlayer
         knownRoomFindsByRoom = rooms.associateWith { room -> knownRoomFinds(playerId, room) }
             .filterValues { it.isNotEmpty() },
         isGameOver = isGameOver,
+        scores = if (isGameOver) scores() else null,
     )
 }

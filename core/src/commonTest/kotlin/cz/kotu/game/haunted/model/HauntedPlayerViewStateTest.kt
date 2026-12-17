@@ -104,6 +104,7 @@ class HauntedPlayerViewStateTest {
     fun viewMarksGameOverAndDisablesTurnForAllPlayers() {
         val state = HauntedGameState.create(playerCount = 2, random = Random(42))
         val (first, second) = state.players
+        assertNull(state.toPlayerViewState(first).scores)
 
         val ended = state.passTurn(first).passTurn(second)
         assertTrue(ended.isGameOver)
@@ -114,5 +115,7 @@ class HauntedPlayerViewStateTest {
         assertTrue(view2.isGameOver)
         assertFalse(view1.isMyTurn)
         assertFalse(view2.isMyTurn)
+        assertEquals(ended.scores(), view1.scores)
+        assertEquals(ended.scores(), view2.scores)
     }
 }

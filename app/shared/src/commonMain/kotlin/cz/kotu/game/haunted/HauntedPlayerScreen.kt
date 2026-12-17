@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
@@ -44,6 +44,7 @@ import gamearena.app.shared.generated.resources.haunted_other_piece_supplies
 import gamearena.app.shared.generated.resources.haunted_pass_turn
 import gamearena.app.shared.generated.resources.haunted_piece_supply
 import gamearena.app.shared.generated.resources.haunted_player_piece_supply
+import gamearena.app.shared.generated.resources.haunted_player_score
 import gamearena.app.shared.generated.resources.haunted_player_screen_title
 import gamearena.app.shared.generated.resources.haunted_waiting_for_turn
 import gamearena.app.shared.generated.resources.haunted_your_turn
@@ -97,15 +98,41 @@ internal fun HauntedPlayerScreen(
                 val activePlayerName = players.firstOrNull { it.id == viewState.activePlayerId }
                     ?.displayName ?: viewState.activePlayerId.value
                 Box(
-                    modifier = Modifier.height(80.dp),
+                    modifier = Modifier.heightIn(min = 80.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     if (viewState.isGameOver) {
-                        Text(
-                            text = stringResource(Res.string.haunted_game_over),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.haunted_game_over),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            val scores = viewState.scores
+                            if (scores != null) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    players.sortedByDescending { scores[it.id]?.totalPoints ?: 0 }
+                                        .forEach { scoredPlayer ->
+                                            val score = scores[scoredPlayer.id] ?: return@forEach
+                                            Text(
+                                                text = stringResource(
+                                                    Res.string.haunted_player_score,
+                                                    scoredPlayer.displayName,
+                                                    score.totalPoints,
+                                                ),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                            )
+                                        }
+                                }
+                            }
+                        }
                     } else if (viewState.isMyTurn) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,

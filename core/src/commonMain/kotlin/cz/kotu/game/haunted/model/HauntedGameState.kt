@@ -213,6 +213,15 @@ data class HallwaySlot(
     }
 }
 
+@Serializable
+data class HauntedPlayerScore(
+    val playerId: HauntedPlayerId,
+    val gemPoints: Int,
+    val supplyPoints: Int,
+) {
+    val totalPoints: Int get() = gemPoints + supplyPoints
+}
+
 @ConsistentCopyVisibility
 data class HauntedGameState private constructor(
     val players: List<HauntedPlayerId>,
@@ -366,16 +375,91 @@ data class HauntedGameState private constructor(
         }
     }
 
+    /**
+     * Tally final scores once the game is over.
+     *
+     * Each room card adds its find (gem or curse) to the room it points to.
+     * Pieces in hallways adjacent to any cursed room collect no points.
+     * Each gem is worth [GEM_POINTS] (12) points, split among players in
+     * adjacent collecting hallways weighted by occupied hallway count
+     * (piece strength is ignored). Remaining supply pieces score per total
+     * strength: 4, 3, 2, 1 points for 2, 3, 4, 5 players respectively.
+     */
+    fun scores(): Map<HauntedPlayerId, HauntedPlayerScore> {
+        require(isGameOver) { "Scores are only available once the game is over." }
+        val gemsByRoom = mutableMapOf<GridCoord, Int>()
+        val cursedRooms = mutableSetOf<GridCoord>()
+        for ((sourceRoom, card) in roomCardsByRoom) {
+            val targetRoom = card.pointer.targetFrom(sourceRoom)
+            when (card.find) {
+                RoomCardFind.GEM -> gemsByRoom[targetRoom] = (gemsByRoom[targetRoom] ?: 0) + 1
+                RoomCardFind.CURSE -> cursedRooms += targetRoom
+            }
+        }
+
+        val collectingHallways = hallways.filter { slot ->
+            slot.pieces.isNotEmpty() &&
+                    slot.adjacentRooms.first !in cursedRooms &&
+                    slot.adjacentRooms.second !in cursedRooms
+        }
+
+        val gemPointsByPlayer = players.associateWith { 0 }.toMutableMap()
+        for ((room, gemCount) in gemsByRoom) {
+            if (room in cursedRooms) continue
+            val adjacentOccupied = collectingHallways.filter { slot ->
+                slot.adjacentRooms.first == room || slot.adjacentRooms.second == room
+            }
+            if (adjacentOccupied.isEmpty()) continue
+            val totalGemPoints = gemCount * GEM_POINTS
+            val totalHallways = adjacentOccupied.size
+            adjacentOccupied
+                .groupingBy { slot -> slot.pieces.first().ownerId }
+                .eachCount()
+                .forEach { (ownerId, ownedHallways) ->
+                    gemPointsByPlayer[ownerId] =
+                        gemPointsByPlayer.getValue(ownerId) + totalGemPoints * ownedHallways / totalHallways
+                }
+        }
+
+        val pointsPerStrength = supplyPointsPerStrength(players.size)
+        return players.associateWith { playerId ->
+            val supplyStrength = pieceSupplies[playerId].orEmpty().sumOf { it.strength.value }
+            HauntedPlayerScore(
+                playerId = playerId,
+                gemPoints = gemPointsByPlayer.getValue(playerId),
+                supplyPoints = supplyStrength * pointsPerStrength,
+            )
+        }
+    }
+
     companion object {
         const val MIN_PLAYER_COUNT = 2
         const val MAX_PLAYER_COUNT = 4
+        const val GEM_POINTS = 12
 
-        fun create(playerCount: Int, random: Random = Random.Default): HauntedGameState {
+        fun supplyPointsPerStrength(playerCount: Int): Int = when (playerCount) {
+            2 -> 4
+            3 -> 3
+            4 -> 2
+            5 -> 1
+            else -> throw IllegalArgumentException("Unsupported player count for supply scoring: $playerCount")
+        }
+
+        fun create(playerCount: Int, random: Random = Random.Default): HauntedGameState =
+            create(playerCount, assignRoomCardsByRow(GridCoord.all, random))
+
+        internal fun create(
+            playerCount: Int,
+            roomCardsByRoom: Map<GridCoord, RoomCard>,
+        ): HauntedGameState {
             require(playerCount in MIN_PLAYER_COUNT..MAX_PLAYER_COUNT) {
                 "Haunted games require 2 to 4 players."
             }
-            val players = (1..playerCount).map { number -> HauntedPlayerId("haunted-player-$number") }
             val rooms = GridCoord.all
+            require(roomCardsByRoom.keys == rooms.toSet()) {
+                "Room cards must be assigned for all ${rooms.size} rooms."
+            }
+            val players = (1..playerCount).map { number -> HauntedPlayerId("haunted-player-$number") }
             // Each physical piece gets a stable ID once, when the game is created.
             val pieceSupplies = players.associateWith { playerId ->
                 PieceStrength.startingSupply().mapIndexed { index, strength ->
@@ -392,7 +476,7 @@ data class HauntedGameState private constructor(
                 pieceSupplies = pieceSupplies,
                 rooms = rooms,
                 hallways = HallwaySlot.all(),
-                roomCardsByRoom = assignRoomCardsByRow(rooms, random),
+                roomCardsByRoom = roomCardsByRoom,
                 revealedRoomCardsByPlayer = players.associateWith { emptyMap() },
             )
         }
