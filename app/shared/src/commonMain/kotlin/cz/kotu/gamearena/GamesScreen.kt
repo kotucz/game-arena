@@ -2,7 +2,6 @@ package cz.kotu.gamearena
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -18,22 +17,16 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
@@ -60,10 +53,6 @@ import gamearena.app.shared.generated.resources.arena_running_games
 import gamearena.app.shared.generated.resources.arena_start_got_five
 import gamearena.app.shared.generated.resources.arena_status
 import gamearena.app.shared.generated.resources.arena_status_unknown
-import gamearena.app.shared.generated.resources.arena_theme
-import gamearena.app.shared.generated.resources.arena_theme_dark
-import gamearena.app.shared.generated.resources.arena_theme_light
-import gamearena.app.shared.generated.resources.arena_theme_system
 import gamearena.app.shared.generated.resources.arena_try_again
 import gamearena.app.shared.generated.resources.contacts_game_name
 import gamearena.app.shared.generated.resources.contacts_status_empty_game
@@ -79,8 +68,6 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun GamesScreen(
     viewModel: GamesViewModel,
-    themeMode: AppThemeMode,
-    onThemeModeChange: (AppThemeMode) -> Unit,
     selectedGamesTab: GamesTab,
     onGamesTabChange: (GamesTab) -> Unit,
     onStartGotFive: () -> Unit,
@@ -114,16 +101,6 @@ fun GamesScreen(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            ThemeModeSelector(
-                themeMode = themeMode,
-                onThemeModeChange = onThemeModeChange,
-            )
-        }
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, alignment = Alignment.End),
@@ -238,34 +215,6 @@ private fun GamesTabSelector(
                             GamesTab.Local -> Res.string.arena_local_games
                         },
                     ),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ThemeModeSelector(
-    themeMode: AppThemeMode,
-    onThemeModeChange: (AppThemeMode) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Box {
-        TextButton(onClick = { expanded = true }) {
-            Text(stringResource(Res.string.arena_theme, stringResource(themeMode.stringResource)))
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            AppThemeMode.entries.forEach { mode ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(mode.stringResource)) },
-                    onClick = {
-                        expanded = false
-                        onThemeModeChange(mode)
-                    },
                 )
             }
         }
@@ -391,9 +340,3 @@ private fun runningGameStatusText(
         RunningGameStatus.Unknown -> stringResource(Res.string.arena_status_unknown)
     }
 
-private val AppThemeMode.stringResource
-    get() = when (this) {
-        AppThemeMode.SYSTEM -> Res.string.arena_theme_system
-        AppThemeMode.LIGHT -> Res.string.arena_theme_light
-        AppThemeMode.DARK -> Res.string.arena_theme_dark
-    }

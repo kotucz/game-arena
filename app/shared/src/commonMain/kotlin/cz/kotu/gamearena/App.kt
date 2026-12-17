@@ -1,7 +1,10 @@
 package cz.kotu.gamearena
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContentPadding
 import androidx.compose.foundation.layout.width
@@ -115,16 +118,28 @@ fun App(
                     }
                 }
 
-                NavHost(navController, startDestination = GAMES_ROUTE) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    ThemeModeSelector(
+                        themeMode = themeMode,
+                        onThemeModeChange = { mode ->
+                            themeMode = mode
+                            settings.putString(THEME_MODE_KEY, mode.name)
+                        },
+                    )
+                }
+
+                NavHost(
+                    navController,
+                    startDestination = GAMES_ROUTE,
+                    modifier = Modifier.weight(1f),
+                ) {
                     composable(GAMES_ROUTE) {
                         val gamesViewModel: GamesViewModel = viewModel { appComponent.gamesViewModelFactory() }
                         GamesScreen(
                             viewModel = gamesViewModel,
-                            themeMode = themeMode,
-                            onThemeModeChange = { mode ->
-                                themeMode = mode
-                                settings.putString(THEME_MODE_KEY, mode.name)
-                            },
                             selectedGamesTab = gamesTab,
                             onGamesTabChange = { tab ->
                                 gamesTab = tab
