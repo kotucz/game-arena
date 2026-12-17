@@ -2,6 +2,9 @@ package cz.kotu.game.haunted
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,7 +28,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HauntedPlayerViewState
 import cz.kotu.game.haunted.model.RoomCard
 import cz.kotu.game.haunted.model.RoomCardFind
@@ -65,6 +72,8 @@ internal fun HauntedRoomCardBoard(
     onMoveRow: (RoomCardSet, Int) -> Unit,
     modifier: Modifier = Modifier,
     showFullBoard: Boolean = false,
+    highlightedCardId: String? = null,
+    onHoverCard: (RoomCard?, GridCoord?) -> Unit = { _, _ -> },
 ) {
     val cardsBySet = RoomCard.all()
         .sortedWith(compareBy({ it.set.ordinal }, { it.pointer.ordinal }))
@@ -236,10 +245,22 @@ internal fun HauntedRoomCardBoard(
                                     )
                                 }
 
+                                val cardInteractionSource = remember { MutableInteractionSource() }
+                                val isCardHovered by cardInteractionSource.collectIsHoveredAsState()
+                                LaunchedEffect(isCardHovered, revealedRoom) {
+                                    if (isCardHovered && revealedRoom != null) {
+                                        onHoverCard(card, revealedRoom)
+                                    } else if (!isCardHovered && highlightedCardId == card.id) {
+                                        onHoverCard(null, null)
+                                    }
+                                }
+                                val isPrimaryHighlighted = card.id == highlightedCardId
+
                                 Surface(
                                     modifier = Modifier
                                         .size(cardSize)
                                         .padding(2.dp)
+                                        .hoverable(cardInteractionSource)
                                         .semantics { contentDescription = accessibilityLabel },
                                     shape = RoundedCornerShape(4.dp),
                                     color = if (revealedRoom != null) {
@@ -247,7 +268,11 @@ internal fun HauntedRoomCardBoard(
                                     } else {
                                         MaterialTheme.colorScheme.surface
                                     },
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    border = if (isPrimaryHighlighted) {
+                                        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                                    } else {
+                                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    },
                                 ) {
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,

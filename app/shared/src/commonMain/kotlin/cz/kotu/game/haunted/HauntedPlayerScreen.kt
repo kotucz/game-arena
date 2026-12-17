@@ -30,15 +30,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerId
 import cz.kotu.game.haunted.model.PlacedPiece
+import cz.kotu.game.haunted.model.RoomCard
 import gamearena.app.shared.generated.resources.Res
 import gamearena.app.shared.generated.resources.haunted_connecting
 import gamearena.app.shared.generated.resources.haunted_game_over
@@ -262,6 +267,16 @@ internal fun HauntedPlayerScreen(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 ) {
                     val boardSize = minOf(maxWidth * 0.65f, maxHeight)
+                    val showFullBoard = playerViewModel.showFullBoardOnGameOver
+                    var hoveredCard by remember { mutableStateOf<Pair<RoomCard, GridCoord>?>(null) }
+                    var hoveredFind by remember { mutableStateOf<Pair<GridCoord, GridCoord>?>(null) }
+                    val highlightedSourceRoom = hoveredCard?.second ?: hoveredFind?.first
+                    val highlightedTargetRoom = hoveredCard?.let { (card, room) ->
+                        card.pointer.targetFrom(room)
+                    } ?: hoveredFind?.second
+                    val highlightedCardId = hoveredCard?.first?.id ?: hoveredFind?.first?.let { sourceRoom ->
+                        viewState.revealedRoomCard(sourceRoom, showFullBoard)?.id
+                    }
                     Row(
                         modifier = Modifier.fillMaxSize(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -279,7 +294,19 @@ internal fun HauntedPlayerScreen(
                                     selectedHallwayId = playerViewModel.selectedHallwayId,
                                     onSelectHallway = playerViewModel::selectHallway,
                                     onInspectRoom = playerViewModel::inspectRoom,
-                                    showFullBoard = playerViewModel.showFullBoardOnGameOver,
+                                    showFullBoard = showFullBoard,
+                                    highlightedSourceRoom = highlightedSourceRoom,
+                                    highlightedTargetRoom = highlightedTargetRoom,
+                                    onHoverFind = { sourceRoom, targetRoom ->
+                                        hoveredFind = if (sourceRoom != null && targetRoom != null) {
+                                            sourceRoom to targetRoom
+                                        } else {
+                                            null
+                                        }
+                                    },
+                                    onHoverRoomCard = { card, room ->
+                                        hoveredCard = if (card != null && room != null) card to room else null
+                                    },
                                     sharedTransitionScope = sharedTransitionScope,
                                     animatedVisibilityScope = this,
                                     modifier = Modifier.size(boardSize),
@@ -290,7 +317,11 @@ internal fun HauntedPlayerScreen(
                             viewState = viewState,
                             rowOrder = playerViewModel.roomCardRowOrder,
                             onMoveRow = playerViewModel::moveRoomCardRow,
-                            showFullBoard = playerViewModel.showFullBoardOnGameOver,
+                            showFullBoard = showFullBoard,
+                            highlightedCardId = highlightedCardId,
+                            onHoverCard = { card, room ->
+                                hoveredCard = if (card != null && room != null) card to room else null
+                            },
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
