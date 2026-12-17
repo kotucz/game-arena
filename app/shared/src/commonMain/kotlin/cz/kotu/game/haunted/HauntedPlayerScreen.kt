@@ -42,7 +42,6 @@ import cz.kotu.game.haunted.model.PlacedPiece
 import gamearena.app.shared.generated.resources.Res
 import gamearena.app.shared.generated.resources.haunted_connecting
 import gamearena.app.shared.generated.resources.haunted_game_over
-import gamearena.app.shared.generated.resources.haunted_gameplay_placeholder
 import gamearena.app.shared.generated.resources.haunted_inspection_prompt
 import gamearena.app.shared.generated.resources.haunted_no_pieces_remaining
 import gamearena.app.shared.generated.resources.haunted_other_piece_supplies
@@ -172,7 +171,12 @@ internal fun HauntedPlayerScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = stringResource(Res.string.haunted_your_turn),
+                                text = playerViewModel.errorMessage
+                                    ?: if (playerViewModel.selectedHallwayId != null) {
+                                        stringResource(Res.string.haunted_inspection_prompt)
+                                    } else {
+                                        stringResource(Res.string.haunted_your_turn)
+                                    },
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -183,6 +187,16 @@ internal fun HauntedPlayerScreen(
                                 Text(stringResource(Res.string.haunted_pass_turn))
                             }
                         }
+                    } else {
+                        Text(
+                            text = playerViewModel.errorMessage
+                                ?: stringResource(
+                                    Res.string.haunted_waiting_for_turn,
+                                    activePlayerName,
+                                ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
                 // Piece supply is public information: show every other player's
@@ -301,18 +315,6 @@ internal fun HauntedPlayerScreen(
                         )
                     }
                 }
-                Text(
-                    text = playerViewModel.errorMessage ?: if (viewState.isGameOver) {
-                        stringResource(Res.string.haunted_game_over)
-                    } else if (!viewState.isMyTurn) {
-                        stringResource(Res.string.haunted_waiting_for_turn, activePlayerName)
-                    } else if (playerViewModel.selectedHallwayId != null) {
-                        stringResource(Res.string.haunted_inspection_prompt)
-                    } else {
-                        stringResource(Res.string.haunted_gameplay_placeholder)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
             }
         }
     }
