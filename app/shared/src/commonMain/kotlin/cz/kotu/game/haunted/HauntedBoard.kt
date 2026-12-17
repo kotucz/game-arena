@@ -79,11 +79,16 @@ internal fun HauntedBoard(
             ?.adjacentRooms?.toList()?.toSet()
             .orEmpty()
     }
+    val curseLabel = stringResource(Res.string.haunted_curse)
     val inspectRoomLabel = stringResource(Res.string.haunted_inspect_room)
     val hallwayActionLabel = stringResource(
         if (selectedHallwayId != null) Res.string.haunted_select_hallway
         else Res.string.haunted_place_piece,
     )
+    fun isHallwayCursed(hallway: HallwaySlot): Boolean =
+        hallway.adjacentRooms.toList().any { room ->
+            viewState.knownRoomFinds(room, showFullBoard).any { it.find == RoomCardFind.CURSE }
+        }
 
     Column(modifier = modifier) {
         for (row in 0 until GridCoord.GRID_SIZE) {
@@ -111,6 +116,8 @@ internal fun HauntedBoard(
                             hallway = hallway,
                             color = color,
                             playerColors = playerColors,
+                            isCursed = isHallwayCursed(hallway),
+                            curseLabel = curseLabel,
                             canSelect = viewState.isMyTurn && hasPieces && !hallway.isBlocked &&
                                     hallway.strengthOf(viewState.playerId) == 0,
                             actionLabel = hallwayActionLabel,
@@ -136,6 +143,8 @@ internal fun HauntedBoard(
                             hallway = hallway,
                             color = color,
                             playerColors = playerColors,
+                            isCursed = isHallwayCursed(hallway),
+                            curseLabel = curseLabel,
                             canSelect = viewState.isMyTurn && hasPieces && !hallway.isBlocked &&
                                     hallway.strengthOf(viewState.playerId) == 0,
                             actionLabel = hallwayActionLabel,
@@ -271,6 +280,8 @@ private fun HallwayCorridor(
     modifier: Modifier,
     color: Color,
     playerColors: Map<HauntedPlayerId, Color>,
+    isCursed: Boolean,
+    curseLabel: String,
     canSelect: Boolean,
     actionLabel: String,
     onClick: () -> Unit,
@@ -288,30 +299,39 @@ private fun HallwayCorridor(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        if (hallway.pieces.isNotEmpty()) {
+        if (isCursed || hallway.pieces.isNotEmpty()) {
+            val content: @Composable () -> Unit = {
+                if (isCursed) {
+                    RoomCardFindIcon(
+                        find = RoomCardFind.CURSE,
+                        contentDescription = curseLabel,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+                hallway.pieces.forEach { piece ->
+                    HauntedPlacedPiece(
+                        piece = piece,
+                        ownerColor = playerColors.getValue(piece.ownerId),
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                    )
+                }
+            }
             // Placed pieces use the same supply-piece chip style (filled with
             // the owner's player color), but are not selectable.
             if (hallway.orientation == HallwayOrientation.HORIZONTAL) {
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    hallway.pieces.forEach { piece ->
-                        HauntedPlacedPiece(
-                            piece = piece,
-                            ownerColor = playerColors.getValue(piece.ownerId),
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = animatedVisibilityScope,
-                        )
-                    }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    content()
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    hallway.pieces.forEach { piece ->
-                        HauntedPlacedPiece(
-                            piece = piece,
-                            ownerColor = playerColors.getValue(piece.ownerId),
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = animatedVisibilityScope,
-                        )
-                    }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    content()
                 }
             }
         }
