@@ -8,6 +8,7 @@ fun main() = application {
     initKmpAuthDesktop()
 
     Window(
+        state = rememberSavableWindowState(key = "main.kt"),
         onCloseRequest = ::exitApplication,
         title = "Game Arena",
     ) {
