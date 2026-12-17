@@ -1,9 +1,11 @@
 package cz.kotu.game.haunted
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -126,11 +128,19 @@ internal fun HauntedPlayerScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                     otherPlayers.forEach { otherPlayer ->
-                        HauntedOtherPlayerSupply(
-                            player = otherPlayer,
-                            supply = viewState.supplyOf(otherPlayer.id),
-                            color = playerColors[otherPlayer.id],
-                        )
+                        AnimatedContent(
+                            targetState = viewState.supplyOf(otherPlayer.id),
+                            transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                            label = "haunted opponent piece supply",
+                        ) { phaseSupply ->
+                            HauntedOtherPlayerSupply(
+                                player = otherPlayer,
+                                supply = phaseSupply,
+                                color = playerColors[otherPlayer.id],
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = this,
+                            )
+                        }
                     }
                 }
                 Text(
@@ -234,6 +244,8 @@ private fun HauntedOtherPlayerSupply(
     player: HauntedLocalPlayer,
     supply: List<PlacedPiece>,
     color: Color?,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -257,7 +269,21 @@ private fun HauntedOtherPlayerSupply(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 supply.forEach { piece ->
-                    HauntedPiece(piece = piece.strength, ownerColor = color, compact = true)
+                    val token = hauntedPieceToken(piece)
+                    key(token) {
+                        HauntedPiece(
+                            piece = piece.strength,
+                            ownerColor = color,
+                            compact = true,
+                            modifier = with(sharedTransitionScope) {
+                                Modifier.sharedElement(
+                                    sharedContentState = rememberSharedContentState(token),
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                    boundsTransform = hauntedPieceBoundsTransform(),
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }
