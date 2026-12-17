@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.kotu.game.haunted.model.GridCoord
+import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerFacade
 import cz.kotu.game.haunted.model.HauntedPlayerViewState
 import cz.kotu.game.haunted.model.PlacedPiece
@@ -96,21 +97,11 @@ internal class HauntedPlayerViewModel(
         errorMessage = null
         selectedHallwayId = hallwayId
 
-        val displacedStrength = hallway.pieces
-            .filter { it.ownerId != playerId }
-            .sumOf { it.strength.value }
-        val requiredStrength = (2 * displacedStrength).coerceAtLeast(1)
-        var remainingStrength = requiredStrength
-        selectedPieces = buildSet {
-            val piecesByStrength = currentViewState.mySupply.sortedWith(
-                compareByDescending<PlacedPiece> { it.strength.value }.thenBy { it.id },
-            )
-            for (piece in piecesByStrength) {
-                if (remainingStrength <= 0) break
-                add(piece)
-                remainingStrength -= piece.strength.value
-            }
-        }
+        selectedPieces = HauntedGameState.preferredPiecesForHallway(
+            playerId,
+            hallway,
+            currentViewState.mySupply,
+        ).toSet()
     }
 
     fun inspectRoom(room: GridCoord) {

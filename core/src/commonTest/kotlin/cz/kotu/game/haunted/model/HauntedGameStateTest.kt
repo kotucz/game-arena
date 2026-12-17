@@ -24,6 +24,41 @@ internal fun HauntedGameState.piecesFor(
 
 class HauntedGameStateTest {
     @Test
+    fun preferredPiecesForHallwayPrefersHighStrength() {
+        val playerId = HauntedPlayerId("haunted-player-1")
+        val opponentId = HauntedPlayerId("haunted-player-2")
+        val state = HauntedGameState.create(playerCount = 2)
+        val supply = state.pieceSupplies.getValue(playerId)
+
+        val emptyHallwayPieces = HauntedGameState.preferredPiecesForHallway(
+            playerId,
+            state.hallways.first(),
+            supply,
+        )
+        assertEquals(listOf(supply.maxBy { it.strength.value }), emptyHallwayPieces)
+
+        val opponentPiece = PlacedPiece(
+            id = "opponent-piece",
+            ownerId = opponentId,
+            strength = PieceStrength.FOUR,
+        )
+        val contestedHallway = state.hallways.first().copy(
+            pieces = listOf(opponentPiece),
+        )
+        val contestedPieces = HauntedGameState.preferredPiecesForHallway(
+            playerId,
+            contestedHallway,
+            supply,
+        )
+
+        assertEquals(8, contestedPieces.sumOf { it.strength.value })
+        assertEquals(
+            contestedPieces.map { it.strength.value }.sortedDescending(),
+            contestedPieces.map { it.strength.value },
+        )
+    }
+
+    @Test
     fun createSupportsTwoToFourPlayers() {
         (HauntedGameState.MIN_PLAYER_COUNT..HauntedGameState.MAX_PLAYER_COUNT).forEach { playerCount ->
             val gameState = HauntedGameState.create(playerCount)
@@ -123,7 +158,7 @@ class HauntedGameStateTest {
     }
 
     @Test
-    fun roomSelectionUsesTheFirstAvailableStrengthAndUpdatesOnlyThatPlayer() {
+    fun roomSelectionUsesHighestAvailableStrengthAndUpdatesOnlyThatPlayer() {
         val initialState = HauntedGameState.create(2)
         val player = initialState.players.first()
         val otherPlayer = initialState.players.last()
@@ -144,15 +179,15 @@ class HauntedGameStateTest {
 
         assertEquals(
             listOf(
-                PieceStrength.ONE,
-                PieceStrength.ONE,
-                PieceStrength.ONE,
-                PieceStrength.ONE,
-                PieceStrength.TWO,
-                PieceStrength.TWO,
-                PieceStrength.TWO,
                 PieceStrength.FOUR,
                 PieceStrength.FOUR,
+                PieceStrength.TWO,
+                PieceStrength.TWO,
+                PieceStrength.TWO,
+                PieceStrength.ONE,
+                PieceStrength.ONE,
+                PieceStrength.ONE,
+                PieceStrength.ONE,
             ),
             placedStrengths,
         )

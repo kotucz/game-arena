@@ -282,8 +282,11 @@ data class HauntedGameState private constructor(
         }
 
         val supply = pieceSupplies[playerId].orEmpty()
-        // With no explicit selection the first supply piece is placed, as before.
-        val piecesToPlace = selectedPieces.ifEmpty { listOfNotNull(supply.firstOrNull()) }
+        // Keep the server default aligned with the UI: if no pieces are
+        // supplied explicitly, prefer the highest-strength pieces required.
+        val piecesToPlace = selectedPieces.ifEmpty {
+            preferredPiecesForHallway(playerId, hallway, supply)
+        }
         require(piecesToPlace.isNotEmpty()) { "Player has no pieces left: ${playerId.value}" }
         val remainingSupply = supply.toMutableList()
         // The exact supply pieces move to the hallway: same objects, same
@@ -481,6 +484,26 @@ data class HauntedGameState private constructor(
             4 -> 2
             5 -> 1
             else -> throw IllegalArgumentException("Unsupported player count for supply scoring: $playerCount")
+        }
+
+        fun preferredPiecesForHallway(
+            playerId: HauntedPlayerId,
+            hallway: HallwaySlot,
+            supply: List<PlacedPiece>,
+        ): List<PlacedPiece> {
+            val displacedStrength = hallway.pieces
+                .filter { it.ownerId != playerId }
+                .sumOf { it.strength.value }
+            var remainingStrength = (2 * displacedStrength).coerceAtLeast(1)
+            return buildList {
+                for (piece in supply.sortedWith(
+                    compareByDescending<PlacedPiece> { it.strength.value }.thenBy { it.id },
+                )) {
+                    if (remainingStrength <= 0) break
+                    add(piece)
+                    remainingStrength -= piece.strength.value
+                }
+            }
         }
 
         fun create(playerCount: Int, random: Random = Random.Default): HauntedGameState =
