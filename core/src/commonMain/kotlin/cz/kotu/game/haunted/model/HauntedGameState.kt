@@ -491,10 +491,7 @@ data class HauntedGameState private constructor(
             hallway: HallwaySlot,
             supply: List<PlacedPiece>,
         ): List<PlacedPiece> {
-            val displacedStrength = hallway.pieces
-                .filter { it.ownerId != playerId }
-                .sumOf { it.strength.value }
-            var remainingStrength = (2 * displacedStrength).coerceAtLeast(1)
+            var remainingStrength = requiredStrengthForHallway(playerId, hallway)
             return buildList {
                 for (piece in supply.sortedWith(
                     compareByDescending<PlacedPiece> { it.strength.value }.thenBy { it.id },
@@ -504,6 +501,16 @@ data class HauntedGameState private constructor(
                     remainingStrength -= piece.strength.value
                 }
             }
+        }
+
+        fun requiredStrengthForHallway(
+            playerId: HauntedPlayerId,
+            hallway: HallwaySlot,
+        ): Int {
+            val displacedStrength = hallway.pieces
+                .filter { it.ownerId != playerId }
+                .sumOf { it.strength.value }
+            return (2 * displacedStrength).coerceAtLeast(1)
         }
 
         fun create(playerCount: Int, random: Random = Random.Default): HauntedGameState =

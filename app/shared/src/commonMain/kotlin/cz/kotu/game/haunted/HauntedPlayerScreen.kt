@@ -43,6 +43,7 @@ import gamearena.app.shared.generated.resources.Res
 import gamearena.app.shared.generated.resources.haunted_connecting
 import gamearena.app.shared.generated.resources.haunted_game_over
 import gamearena.app.shared.generated.resources.haunted_inspection_prompt
+import gamearena.app.shared.generated.resources.haunted_insufficient_strength
 import gamearena.app.shared.generated.resources.haunted_no_pieces_remaining
 import gamearena.app.shared.generated.resources.haunted_other_piece_supplies
 import gamearena.app.shared.generated.resources.haunted_pass_turn
@@ -173,7 +174,23 @@ internal fun HauntedPlayerScreen(
                             Text(
                                 text = playerViewModel.errorMessage
                                     ?: if (playerViewModel.selectedHallwayId != null) {
-                                        stringResource(Res.string.haunted_inspection_prompt)
+                                        val selectedHallway = viewState.hallways.firstOrNull {
+                                            it.id == playerViewModel.selectedHallwayId
+                                        }
+                                        val requiredStrength = selectedHallway?.let {
+                                            HauntedGameState.requiredStrengthForHallway(viewState.playerId, it)
+                                        } ?: 0
+                                        val selectedStrength = playerViewModel.selectedPieces
+                                            .sumOf { it.strength.value }
+                                        if (selectedHallway != null && selectedStrength < requiredStrength) {
+                                            stringResource(
+                                                Res.string.haunted_insufficient_strength,
+                                                requiredStrength,
+                                                selectedStrength,
+                                            )
+                                        } else {
+                                            stringResource(Res.string.haunted_inspection_prompt)
+                                        }
                                     } else {
                                         stringResource(Res.string.haunted_your_turn)
                                     },

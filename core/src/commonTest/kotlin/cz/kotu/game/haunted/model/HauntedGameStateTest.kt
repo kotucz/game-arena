@@ -56,6 +56,16 @@ class HauntedGameStateTest {
             contestedPieces.map { it.strength.value }.sortedDescending(),
             contestedPieces.map { it.strength.value },
         )
+
+        val insufficientPieces = HauntedGameState.preferredPiecesForHallway(
+            playerId,
+            contestedHallway,
+            listOf(supply.first()),
+        )
+        assertEquals(
+            listOf(supply.first()),
+            insufficientPieces,
+        )
     }
 
     @Test

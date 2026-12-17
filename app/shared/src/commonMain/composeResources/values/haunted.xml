@@ -23,6 +23,8 @@
     <string name="haunted_select_hallway">Select hallway</string>
     <string name="haunted_inspect_room">Inspect room</string>
     <string name="haunted_inspection_prompt">Choose one of the highlighted adjacent rooms to inspect.</string>
+    <string name="haunted_insufficient_strength">Not enough strength: this hallway requires %1$d; %2$d selected.
+    </string>
     <string name="haunted_room_card">Room card: %1$s</string>
     <string name="haunted_room_card_board">Room cards</string>
     <string name="haunted_room_card_set_header">Set</string>
