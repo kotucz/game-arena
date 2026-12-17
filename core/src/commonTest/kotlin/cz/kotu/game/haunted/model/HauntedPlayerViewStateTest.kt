@@ -137,5 +137,10 @@ class HauntedPlayerViewStateTest {
         val targetRoom = ended.finalRoomCards().getValue(roomA).pointer.targetFrom(roomA)
         assertTrue(view2.knownRoomFinds(targetRoom, showFullBoard = true).isNotEmpty())
         assertEquals(emptyList(), view2.knownRoomFinds(targetRoom, showFullBoard = false))
+        assertEquals(
+            ended.finalRoomAwardsByRoom()[roomA].orEmpty(),
+            view2.roomAwards(roomA, showFullBoard = true),
+        )
+        assertEquals(emptyList(), view2.roomAwards(roomA, showFullBoard = false))
     }
 }

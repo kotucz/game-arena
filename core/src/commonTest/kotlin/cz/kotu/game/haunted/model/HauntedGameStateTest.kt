@@ -744,6 +744,17 @@ class HauntedGameStateTest {
         // Remaining supply strength: first = 18 - 2 = 16 (x4 = 64), second = 18 - 4 = 14 (x4 = 56).
         assertEquals(HauntedPlayerScore(first, gemPoints = 32, supplyPoints = 64), scores[first])
         assertEquals(HauntedPlayerScore(second, gemPoints = 16, supplyPoints = 56), scores[second])
+
+        val awards = state.finalRoomAwardsByRoom()
+        assertEquals(
+            listOf(
+                HauntedRoomAward("H_0_1", first, 4),
+                HauntedRoomAward("H_1_1", first, 4),
+                HauntedRoomAward("V_1_0", second, 4),
+            ),
+            awards.getValue(GridCoord(1, 1)),
+        )
+        assertEquals(listOf(HauntedRoomAward("H_0_1", first, 12)), awards.getValue(GridCoord(0, 1)))
     }
 
     @Test

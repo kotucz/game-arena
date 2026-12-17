@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,13 +30,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HallwayOrientation
 import cz.kotu.game.haunted.model.HallwaySlot
 import cz.kotu.game.haunted.model.HauntedPlayerId
 import cz.kotu.game.haunted.model.HauntedPlayerViewState
+import cz.kotu.game.haunted.model.HauntedRoomAward
 import cz.kotu.game.haunted.model.KnownRoomFind
 import cz.kotu.game.haunted.model.PlacedPiece
 import cz.kotu.game.haunted.model.RoomCard
@@ -99,6 +103,8 @@ internal fun HauntedBoard(
                         room = room,
                         roomCard = viewState.revealedRoomCard(room, showFullBoard),
                         knownFinds = viewState.knownRoomFinds(room, showFullBoard),
+                        awards = viewState.roomAwards(room, showFullBoard),
+                        playerColors = playerColors,
                         canInspect = room in inspectableRooms,
                         inspectRoomLabel = inspectRoomLabel,
                         onInspectRoom = { onInspectRoom(room) },
@@ -169,6 +175,8 @@ private fun HauntedRoom(
     room: GridCoord,
     roomCard: RoomCard?,
     knownFinds: List<KnownRoomFind>,
+    awards: List<HauntedRoomAward>,
+    playerColors: Map<HauntedPlayerId, Color>,
     canInspect: Boolean,
     inspectRoomLabel: String,
     onInspectRoom: () -> Unit,
@@ -211,42 +219,64 @@ private fun HauntedRoom(
             color = if (canInspect) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-            ) {
-                Text(text = "${room.row + 1}.${room.col + 1}", style = MaterialTheme.typography.labelLarge)
-                roomCard?.let { card ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = card.pointer.icon,
-                            contentDescription = card.pointer.name,
-                            modifier = Modifier.rotate(if (card.pointer == RoomCardPointer.MIRROR) 90f else 0f),
-                        )
-                        RoomCardFindIcon(
-                            find = card.find,
-                            contentDescription = when (card.find) {
-                                RoomCardFind.GEM -> gemLabel
-                                RoomCardFind.CURSE -> curseLabel
-                            },
-                        )
-                    }
-                }
-                if (knownFinds.isNotEmpty()) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        knownFinds.forEach { knownFind ->
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                ) {
+                    Text(text = "${room.row + 1}.${room.col + 1}", style = MaterialTheme.typography.labelLarge)
+                    roomCard?.let { card ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = card.pointer.icon,
+                                contentDescription = card.pointer.name,
+                                modifier = Modifier.rotate(if (card.pointer == RoomCardPointer.MIRROR) 90f else 0f),
+                            )
                             RoomCardFindIcon(
-                                find = knownFind.find,
-                                contentDescription = when (knownFind.find) {
+                                find = card.find,
+                                contentDescription = when (card.find) {
                                     RoomCardFind.GEM -> gemLabel
                                     RoomCardFind.CURSE -> curseLabel
                                 },
-                                modifier = Modifier.size(14.dp),
                             )
                         }
+                    }
+                    if (knownFinds.isNotEmpty()) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            knownFinds.forEach { knownFind ->
+                                RoomCardFindIcon(
+                                    find = knownFind.find,
+                                    contentDescription = when (knownFind.find) {
+                                        RoomCardFind.GEM -> gemLabel
+                                        RoomCardFind.CURSE -> curseLabel
+                                    },
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                awards.forEach { award ->
+                    val edgeAlignment = roomEdgeAlignmentForHallway(room, award.hallwayId) ?: return@forEach
+                    val ownerColor = playerColors[award.playerId] ?: MaterialTheme.colorScheme.primary
+                    Surface(
+                        color = ownerColor,
+                        shape = RoundedCornerShape(4.dp),
+                        modifier = Modifier
+                            .align(edgeAlignment)
+                            .padding(2.dp),
+                    ) {
+                        Text(
+                            text = award.points.toString(),
+                            color = if (ownerColor.luminance() > 0.6f) Color.Black else Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                        )
                     }
                 }
             }
@@ -362,6 +392,14 @@ private fun HauntedPlacedPiece(
         placed = true,
         modifier = sharedModifier,
     )
+}
+
+private fun roomEdgeAlignmentForHallway(room: GridCoord, hallwayId: String): Alignment? = when (hallwayId) {
+    "H_${room.row - 1}_${room.col}" -> Alignment.TopCenter
+    "H_${room.row}_${room.col}" -> Alignment.BottomCenter
+    "V_${room.row}_${room.col - 1}" -> Alignment.CenterStart
+    "V_${room.row}_${room.col}" -> Alignment.CenterEnd
+    else -> null
 }
 
 private const val CORRIDOR_WEIGHT = 0.18f

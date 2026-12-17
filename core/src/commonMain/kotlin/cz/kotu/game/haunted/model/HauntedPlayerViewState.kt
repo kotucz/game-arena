@@ -27,6 +27,7 @@ data class HauntedPlayerViewState(
     val scores: Map<HauntedPlayerId, HauntedPlayerScore>? = null,
     val allRoomCards: Map<GridCoord, RoomCard>? = null,
     val allRoomFindsByRoom: Map<GridCoord, List<KnownRoomFind>>? = null,
+    val allRoomAwardsByRoom: Map<GridCoord, List<HauntedRoomAward>>? = null,
 ) {
     /** True when the game is still active and it is this player's turn to act. */
     val isMyTurn: Boolean
@@ -54,6 +55,10 @@ data class HauntedPlayerViewState(
         } else {
             knownRoomFindsByRoom[room].orEmpty()
         }
+
+    /** Score awards from [room] to adjacent hallways, shown only when [showFullBoard] is true after game over. */
+    fun roomAwards(room: GridCoord, showFullBoard: Boolean = false): List<HauntedRoomAward> =
+        if (showFullBoard && isGameOver) allRoomAwardsByRoom?.get(room).orEmpty() else emptyList()
 }
 
 /**
@@ -79,5 +84,6 @@ fun HauntedGameState.toPlayerViewState(playerId: HauntedPlayerId): HauntedPlayer
         scores = if (isGameOver) scores() else null,
         allRoomCards = if (isGameOver) finalRoomCards() else null,
         allRoomFindsByRoom = if (isGameOver) finalRoomFindsByRoom() else null,
+        allRoomAwardsByRoom = if (isGameOver) finalRoomAwardsByRoom() else null,
     )
 }

@@ -214,6 +214,13 @@ data class HallwaySlot(
 }
 
 @Serializable
+data class HauntedRoomAward(
+    val hallwayId: String,
+    val playerId: HauntedPlayerId,
+    val points: Int,
+)
+
+@Serializable
 data class HauntedPlayerScore(
     val playerId: HauntedPlayerId,
     val gemPoints: Int,
@@ -403,6 +410,28 @@ data class HauntedGameState private constructor(
      */
     fun scores(): Map<HauntedPlayerId, HauntedPlayerScore> {
         require(isGameOver) { "Scores are only available once the game is over." }
+        val gemPointsByPlayer = players.associateWith { 0 }.toMutableMap()
+        finalRoomAwardsByRoom().values.flatten().forEach { award ->
+            gemPointsByPlayer[award.playerId] = gemPointsByPlayer.getValue(award.playerId) + award.points
+        }
+
+        val pointsPerStrength = supplyPointsPerStrength(players.size)
+        return players.associateWith { playerId ->
+            val supplyStrength = pieceSupplies[playerId].orEmpty().sumOf { it.strength.value }
+            HauntedPlayerScore(
+                playerId = playerId,
+                gemPoints = gemPointsByPlayer.getValue(playerId),
+                supplyPoints = supplyStrength * pointsPerStrength,
+            )
+        }
+    }
+
+    /**
+     * Per-room gem points awarded to each adjacent collecting hallway,
+     * available only once the game is over.
+     */
+    fun finalRoomAwardsByRoom(): Map<GridCoord, List<HauntedRoomAward>> {
+        require(isGameOver) { "Room awards are only available once the game is over." }
         val gemsByRoom = mutableMapOf<GridCoord, Int>()
         val cursedRooms = mutableSetOf<GridCoord>()
         for ((sourceRoom, card) in roomCardsByRoom) {
@@ -419,32 +448,25 @@ data class HauntedGameState private constructor(
                     slot.adjacentRooms.second !in cursedRooms
         }
 
-        val gemPointsByPlayer = players.associateWith { 0 }.toMutableMap()
-        for ((room, gemCount) in gemsByRoom) {
-            if (room in cursedRooms) continue
-            val adjacentOccupied = collectingHallways.filter { slot ->
-                slot.adjacentRooms.first == room || slot.adjacentRooms.second == room
-            }
-            if (adjacentOccupied.isEmpty()) continue
-            val totalGemPoints = gemCount * GEM_POINTS
-            val totalHallways = adjacentOccupied.size
-            adjacentOccupied
-                .groupingBy { slot -> slot.pieces.first().ownerId }
-                .eachCount()
-                .forEach { (ownerId, ownedHallways) ->
-                    gemPointsByPlayer[ownerId] =
-                        gemPointsByPlayer.getValue(ownerId) + totalGemPoints * ownedHallways / totalHallways
+        return buildMap {
+            for ((room, gemCount) in gemsByRoom) {
+                if (room in cursedRooms) continue
+                val adjacentOccupied = collectingHallways.filter { slot ->
+                    slot.adjacentRooms.first == room || slot.adjacentRooms.second == room
                 }
-        }
-
-        val pointsPerStrength = supplyPointsPerStrength(players.size)
-        return players.associateWith { playerId ->
-            val supplyStrength = pieceSupplies[playerId].orEmpty().sumOf { it.strength.value }
-            HauntedPlayerScore(
-                playerId = playerId,
-                gemPoints = gemPointsByPlayer.getValue(playerId),
-                supplyPoints = supplyStrength * pointsPerStrength,
-            )
+                if (adjacentOccupied.isEmpty()) continue
+                val pointsPerHallway = gemCount * GEM_POINTS / adjacentOccupied.size
+                put(
+                    room,
+                    adjacentOccupied.map { slot ->
+                        HauntedRoomAward(
+                            hallwayId = slot.id,
+                            playerId = slot.pieces.first().ownerId,
+                            points = pointsPerHallway,
+                        )
+                    },
+                )
+            }
         }
     }
 
