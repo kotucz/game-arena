@@ -64,11 +64,12 @@ internal fun HauntedRoomCardBoard(
     rowOrder: List<RoomCardSet>,
     onMoveRow: (RoomCardSet, Int) -> Unit,
     modifier: Modifier = Modifier,
+    showFullBoard: Boolean = false,
 ) {
     val cardsBySet = RoomCard.all()
         .sortedWith(compareBy({ it.set.ordinal }, { it.pointer.ordinal }))
         .groupBy(RoomCard::set)
-    val revealedRoomsByCardId = viewState.revealedRoomCards.entries.associate { (room, card) ->
+    val revealedRoomsByCardId = viewState.displayedRoomCards(showFullBoard).entries.associate { (room, card) ->
         card.id to room
     }
     val pointers = RoomCardPointer.entries.sortedBy { it.ordinal }

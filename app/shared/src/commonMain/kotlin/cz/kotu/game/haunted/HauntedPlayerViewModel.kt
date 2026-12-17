@@ -55,6 +55,13 @@ internal class HauntedPlayerViewModel(
     var roomCardRowOrder by mutableStateOf(RoomCardSet.entries.toList())
         private set
 
+    var showFullBoardOnGameOver by mutableStateOf(true)
+        private set
+
+    fun updateShowFullBoardOnGameOver(showFullBoard: Boolean) {
+        showFullBoardOnGameOver = showFullBoard
+    }
+
     fun moveRoomCardRow(set: RoomCardSet, targetIndex: Int) {
         val currentOrder = roomCardRowOrder
         val currentIndex = currentOrder.indexOf(set)

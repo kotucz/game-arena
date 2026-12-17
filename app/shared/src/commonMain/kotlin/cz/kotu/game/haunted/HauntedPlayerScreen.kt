@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cz.kotu.game.haunted.model.HauntedPlayerId
 import cz.kotu.game.haunted.model.PlacedPiece
@@ -46,6 +50,8 @@ import gamearena.app.shared.generated.resources.haunted_piece_supply
 import gamearena.app.shared.generated.resources.haunted_player_piece_supply
 import gamearena.app.shared.generated.resources.haunted_player_score
 import gamearena.app.shared.generated.resources.haunted_player_screen_title
+import gamearena.app.shared.generated.resources.haunted_view_full_board
+import gamearena.app.shared.generated.resources.haunted_view_known_info
 import gamearena.app.shared.generated.resources.haunted_waiting_for_turn
 import gamearena.app.shared.generated.resources.haunted_your_turn
 import org.jetbrains.compose.resources.stringResource
@@ -130,6 +136,25 @@ internal fun HauntedPlayerScreen(
                                                 fontWeight = FontWeight.Medium,
                                             )
                                         }
+                                }
+                            }
+                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                listOf(true, false).forEachIndexed { index, fullBoard ->
+                                    SegmentedButton(
+                                        selected = playerViewModel.showFullBoardOnGameOver == fullBoard,
+                                        onClick = { playerViewModel.updateShowFullBoardOnGameOver(fullBoard) },
+                                        shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                if (fullBoard) Res.string.haunted_view_full_board
+                                                else Res.string.haunted_view_known_info,
+                                            ),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -246,6 +271,7 @@ internal fun HauntedPlayerScreen(
                                     selectedHallwayId = playerViewModel.selectedHallwayId,
                                     onSelectHallway = playerViewModel::selectHallway,
                                     onInspectRoom = playerViewModel::inspectRoom,
+                                    showFullBoard = playerViewModel.showFullBoardOnGameOver,
                                     sharedTransitionScope = sharedTransitionScope,
                                     animatedVisibilityScope = this,
                                     modifier = Modifier.size(boardSize),
@@ -256,6 +282,7 @@ internal fun HauntedPlayerScreen(
                             viewState = viewState,
                             rowOrder = playerViewModel.roomCardRowOrder,
                             onMoveRow = playerViewModel::moveRoomCardRow,
+                            showFullBoard = playerViewModel.showFullBoardOnGameOver,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }

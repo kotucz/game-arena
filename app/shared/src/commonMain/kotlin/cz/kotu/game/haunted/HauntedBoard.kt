@@ -53,6 +53,7 @@ internal fun HauntedBoard(
     onSelectHallway: (String) -> Unit,
     onInspectRoom: (GridCoord) -> Unit,
     modifier: Modifier = Modifier,
+    showFullBoard: Boolean = false,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
@@ -84,8 +85,8 @@ internal fun HauntedBoard(
                     val room = rooms.getValue(row to col)
                     HauntedRoom(
                         room = room,
-                        roomCard = viewState.revealedRoomCard(room),
-                        knownFinds = viewState.knownRoomFinds(room),
+                        roomCard = viewState.revealedRoomCard(room, showFullBoard),
+                        knownFinds = viewState.knownRoomFinds(room, showFullBoard),
                         canInspect = room in inspectableRooms,
                         inspectRoomLabel = inspectRoomLabel,
                         onInspectRoom = { onInspectRoom(room) },

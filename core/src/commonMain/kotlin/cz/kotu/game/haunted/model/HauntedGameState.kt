@@ -367,13 +367,28 @@ data class HauntedGameState private constructor(
 
     fun knownRoomFinds(playerId: HauntedPlayerId, room: GridCoord): List<KnownRoomFind> {
         require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
-        val playerRevealedCards = revealedRoomCardsByPlayer.getValue(playerId)
-        return rooms.mapNotNull { sourceRoom ->
-            playerRevealedCards[sourceRoom]
+        return roomFinds(revealedRoomCardsByPlayer.getValue(playerId), room)
+    }
+
+    /** All room cards on the board, available only once the game is over. */
+    fun finalRoomCards(): Map<GridCoord, RoomCard> {
+        require(isGameOver) { "All room cards are only revealed once the game is over." }
+        return roomCardsByRoom
+    }
+
+    /** All gem/curse finds pointing to each room, available only once the game is over. */
+    fun finalRoomFindsByRoom(): Map<GridCoord, List<KnownRoomFind>> {
+        require(isGameOver) { "All room finds are only revealed once the game is over." }
+        return rooms.associateWith { room -> roomFinds(roomCardsByRoom, room) }
+            .filterValues { it.isNotEmpty() }
+    }
+
+    private fun roomFinds(cardsByRoom: Map<GridCoord, RoomCard>, room: GridCoord): List<KnownRoomFind> =
+        rooms.mapNotNull { sourceRoom ->
+            cardsByRoom[sourceRoom]
                 ?.takeIf { it.pointer.targetFrom(sourceRoom) == room }
                 ?.let { KnownRoomFind(sourceRoom, it.find) }
         }
-    }
 
     /**
      * Tally final scores once the game is over.

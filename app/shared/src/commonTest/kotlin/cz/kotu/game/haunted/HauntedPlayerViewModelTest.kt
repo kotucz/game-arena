@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class HauntedPlayerViewModelTest {
 
@@ -25,6 +27,18 @@ class HauntedPlayerViewModelTest {
 
         viewModel.moveRoomCardRow(RoomCardSet.C, targetIndex = 2)
         assertEquals(RoomCardSet.entries.toList(), viewModel.roomCardRowOrder)
+    }
+
+    @Test
+    fun showFullBoardOnGameOver_defaultsToTrueAndToggles() {
+        val viewModel = HauntedPlayerViewModel(FakeHauntedPlayerFacade)
+        assertTrue(viewModel.showFullBoardOnGameOver)
+
+        viewModel.updateShowFullBoardOnGameOver(false)
+        assertFalse(viewModel.showFullBoardOnGameOver)
+
+        viewModel.updateShowFullBoardOnGameOver(true)
+        assertTrue(viewModel.showFullBoardOnGameOver)
     }
 
     private object FakeHauntedPlayerFacade : HauntedPlayerFacade {

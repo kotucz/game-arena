@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -104,9 +105,16 @@ class HauntedPlayerViewStateTest {
     fun viewMarksGameOverAndDisablesTurnForAllPlayers() {
         val state = HauntedGameState.create(playerCount = 2, random = Random(42))
         val (first, second) = state.players
-        assertNull(state.toPlayerViewState(first).scores)
+        val beforeGameOver = state.toPlayerViewState(first)
+        assertNull(beforeGameOver.scores)
+        assertNull(beforeGameOver.allRoomCards)
+        assertNull(beforeGameOver.allRoomFindsByRoom)
+        // Before game over, showFullBoard = true still reveals nothing extra.
+        assertEquals(emptyMap(), beforeGameOver.displayedRoomCards(showFullBoard = true))
 
-        val ended = state.passTurn(first).passTurn(second)
+        val afterFirstInspect =
+            state.inspectRoom(first, "H_0_0", roomA, state.piecesFor(first, listOf(PieceStrength.ONE)))
+        val ended = afterFirstInspect.passTurn(second).passTurn(first)
         assertTrue(ended.isGameOver)
 
         val view1 = ended.toPlayerViewState(first)
@@ -117,5 +125,17 @@ class HauntedPlayerViewStateTest {
         assertFalse(view2.isMyTurn)
         assertEquals(ended.scores(), view1.scores)
         assertEquals(ended.scores(), view2.scores)
+
+        // Full board mode reveals all 16 rooms and finds; known-info mode keeps only each player's reveals.
+        assertEquals(16, view1.displayedRoomCards(showFullBoard = true).size)
+        assertEquals(16, view2.displayedRoomCards(showFullBoard = true).size)
+        assertEquals(setOf(roomA), view1.displayedRoomCards(showFullBoard = false).keys)
+        assertEquals(emptySet(), view2.displayedRoomCards(showFullBoard = false).keys)
+        assertNotNull(view2.revealedRoomCard(roomA, showFullBoard = true))
+        assertNull(view2.revealedRoomCard(roomA, showFullBoard = false))
+
+        val targetRoom = ended.finalRoomCards().getValue(roomA).pointer.targetFrom(roomA)
+        assertTrue(view2.knownRoomFinds(targetRoom, showFullBoard = true).isNotEmpty())
+        assertEquals(emptyList(), view2.knownRoomFinds(targetRoom, showFullBoard = false))
     }
 }

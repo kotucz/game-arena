@@ -25,6 +25,8 @@ data class HauntedPlayerViewState(
     val knownRoomFindsByRoom: Map<GridCoord, List<KnownRoomFind>>,
     val isGameOver: Boolean = false,
     val scores: Map<HauntedPlayerId, HauntedPlayerScore>? = null,
+    val allRoomCards: Map<GridCoord, RoomCard>? = null,
+    val allRoomFindsByRoom: Map<GridCoord, List<KnownRoomFind>>? = null,
 ) {
     /** True when the game is still active and it is this player's turn to act. */
     val isMyTurn: Boolean
@@ -37,12 +39,21 @@ data class HauntedPlayerViewState(
     fun supplyOf(playerId: HauntedPlayerId): List<PlacedPiece> =
         pieceSupplies[playerId].orEmpty()
 
-    /** The room card this player has revealed in [room], or null if unrevealed to them. */
-    fun revealedRoomCard(room: GridCoord): RoomCard? = revealedRoomCards[room]
+    /** Room cards to display: all board cards when [showFullBoard] is true after game over, otherwise only own reveals. */
+    fun displayedRoomCards(showFullBoard: Boolean = false): Map<GridCoord, RoomCard> =
+        if (showFullBoard && isGameOver) allRoomCards.orEmpty() else revealedRoomCards
 
-    /** Finds this player knows for [room]: their own revealed cards pointing at it. */
-    fun knownRoomFinds(room: GridCoord): List<KnownRoomFind> =
-        knownRoomFindsByRoom[room].orEmpty()
+    /** The room card this player has revealed in [room] (or the full board card after game over when [showFullBoard] is true). */
+    fun revealedRoomCard(room: GridCoord, showFullBoard: Boolean = false): RoomCard? =
+        displayedRoomCards(showFullBoard)[room]
+
+    /** Finds known for [room]: own revealed cards pointing at it, or all board cards after game over when [showFullBoard] is true. */
+    fun knownRoomFinds(room: GridCoord, showFullBoard: Boolean = false): List<KnownRoomFind> =
+        if (showFullBoard && isGameOver) {
+            allRoomFindsByRoom?.get(room).orEmpty()
+        } else {
+            knownRoomFindsByRoom[room].orEmpty()
+        }
 }
 
 /**
@@ -66,5 +77,7 @@ fun HauntedGameState.toPlayerViewState(playerId: HauntedPlayerId): HauntedPlayer
             .filterValues { it.isNotEmpty() },
         isGameOver = isGameOver,
         scores = if (isGameOver) scores() else null,
+        allRoomCards = if (isGameOver) finalRoomCards() else null,
+        allRoomFindsByRoom = if (isGameOver) finalRoomFindsByRoom() else null,
     )
 }
