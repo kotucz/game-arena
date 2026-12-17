@@ -4,11 +4,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,9 +27,6 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -73,10 +66,7 @@ internal fun HauntedBoard(
     onInspectRoom: (GridCoord) -> Unit,
     modifier: Modifier = Modifier,
     showFullBoard: Boolean = false,
-    highlightedSourceRoom: GridCoord? = null,
-    highlightedTargetRoom: GridCoord? = null,
-    onHoverFind: (GridCoord?, GridCoord?) -> Unit = { _, _ -> },
-    onHoverRoomCard: (RoomCard?, GridCoord?) -> Unit = { _, _ -> },
+    highlightState: HauntedCrossHighlightState? = null,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
@@ -118,10 +108,7 @@ internal fun HauntedBoard(
                         awards = viewState.roomAwards(room, showFullBoard),
                         playerColors = playerColors,
                         canInspect = room in inspectableRooms,
-                        isSourceHighlighted = room == highlightedSourceRoom,
-                        highlightedFindSourceRoom = highlightedSourceRoom.takeIf { room == highlightedTargetRoom },
-                        onHoverFind = onHoverFind,
-                        onHoverRoomCard = onHoverRoomCard,
+                        highlightState = highlightState,
                         inspectRoomLabel = inspectRoomLabel,
                         onInspectRoom = { onInspectRoom(room) },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -194,10 +181,7 @@ private fun HauntedRoom(
     awards: List<HauntedRoomAward>,
     playerColors: Map<HauntedPlayerId, Color>,
     canInspect: Boolean,
-    isSourceHighlighted: Boolean,
-    highlightedFindSourceRoom: GridCoord?,
-    onHoverFind: (GridCoord?, GridCoord?) -> Unit,
-    onHoverRoomCard: (RoomCard?, GridCoord?) -> Unit,
+    highlightState: HauntedCrossHighlightState?,
     inspectRoomLabel: String,
     onInspectRoom: () -> Unit,
     modifier: Modifier = Modifier,
@@ -251,30 +235,18 @@ private fun HauntedRoom(
                         contentAlignment = Alignment.Center,
                     ) {
                         roomCard?.let { card ->
-                            val cardInfoInteractionSource = remember { MutableInteractionSource() }
-                            val isCardInfoHovered by cardInfoInteractionSource.collectIsHoveredAsState()
-                            LaunchedEffect(isCardInfoHovered, card, room) {
-                                if (isCardInfoHovered) {
-                                    onHoverRoomCard(card, room)
-                                } else if (isSourceHighlighted) {
-                                    onHoverRoomCard(null, null)
-                                }
-                            }
+                            val isCardHighlighted = highlightState?.sourceRoom == room
                             Row(
                                 modifier = Modifier
-                                    .hoverable(cardInfoInteractionSource)
                                     .then(
-                                        if (isSourceHighlighted) {
-                                            Modifier
-                                                .background(
-                                                    MaterialTheme.colorScheme.primaryContainer,
-                                                    RoundedCornerShape(4.dp),
-                                                )
-                                                .border(
-                                                    1.5.dp,
-                                                    MaterialTheme.colorScheme.primary,
-                                                    RoundedCornerShape(4.dp),
-                                                )
+                                        if (highlightState != null) {
+                                            Modifier.hauntedCrossHover(
+                                                isHighlighted = isCardHighlighted,
+                                                onHoverEnter = { highlightState.hoverCard(card, room) },
+                                                onHoverExit = { if (isCardHighlighted) highlightState.clear() },
+                                                highlightBackground = MaterialTheme.colorScheme.primaryContainer,
+                                                highlightBorder = MaterialTheme.colorScheme.primary,
+                                            )
                                         } else {
                                             Modifier
                                         },
@@ -307,31 +279,24 @@ private fun HauntedRoom(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 knownFinds.forEach { knownFind ->
-                                    val findInteractionSource = remember { MutableInteractionSource() }
-                                    val isFindHovered by findInteractionSource.collectIsHoveredAsState()
-                                    LaunchedEffect(isFindHovered, knownFind.sourceRoom, room) {
-                                        if (isFindHovered) {
-                                            onHoverFind(knownFind.sourceRoom, room)
-                                        } else if (highlightedFindSourceRoom == knownFind.sourceRoom) {
-                                            onHoverFind(null, null)
-                                        }
-                                    }
-                                    val isFindHighlighted = knownFind.sourceRoom == highlightedFindSourceRoom
+                                    val isFindHighlighted = highlightState != null &&
+                                            highlightState.targetRoom == room &&
+                                            highlightState.sourceRoom == knownFind.sourceRoom
                                     Box(
                                         modifier = Modifier
-                                            .hoverable(findInteractionSource)
                                             .then(
-                                                if (isFindHighlighted) {
-                                                    Modifier
-                                                        .background(
-                                                            MaterialTheme.colorScheme.tertiaryContainer,
-                                                            RoundedCornerShape(4.dp),
-                                                        )
-                                                        .border(
-                                                            1.5.dp,
-                                                            MaterialTheme.colorScheme.tertiary,
-                                                            RoundedCornerShape(4.dp),
-                                                        )
+                                                if (highlightState != null) {
+                                                    Modifier.hauntedCrossHover(
+                                                        isHighlighted = isFindHighlighted,
+                                                        onHoverEnter = {
+                                                            highlightState.hoverFind(knownFind.sourceRoom, room)
+                                                        },
+                                                        onHoverExit = {
+                                                            if (isFindHighlighted) highlightState.clear()
+                                                        },
+                                                        highlightBackground = MaterialTheme.colorScheme.tertiaryContainer,
+                                                        highlightBorder = MaterialTheme.colorScheme.tertiary,
+                                                    )
                                                 } else {
                                                     Modifier
                                                 },
