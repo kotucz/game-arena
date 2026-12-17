@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -226,36 +227,46 @@ private fun HauntedRoom(
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
                     Text(text = "${room.row + 1}.${room.col + 1}", style = MaterialTheme.typography.labelLarge)
-                    roomCard?.let { card ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = card.pointer.icon,
-                                contentDescription = card.pointer.name,
-                                modifier = Modifier.rotate(if (card.pointer == RoomCardPointer.MIRROR) 90f else 0f),
-                            )
-                            RoomCardFindIcon(
-                                find = card.find,
-                                contentDescription = when (card.find) {
-                                    RoomCardFind.GEM -> gemLabel
-                                    RoomCardFind.CURSE -> curseLabel
-                                },
-                            )
-                        }
-                    }
-                    if (knownFinds.isNotEmpty()) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            knownFinds.forEach { knownFind ->
+                    Box(
+                        modifier = Modifier.height(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        roomCard?.let { card ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = card.pointer.icon,
+                                    contentDescription = card.pointer.name,
+                                    modifier = Modifier.rotate(if (card.pointer == RoomCardPointer.MIRROR) 90f else 0f),
+                                )
                                 RoomCardFindIcon(
-                                    find = knownFind.find,
-                                    contentDescription = when (knownFind.find) {
+                                    find = card.find,
+                                    contentDescription = when (card.find) {
                                         RoomCardFind.GEM -> gemLabel
                                         RoomCardFind.CURSE -> curseLabel
                                     },
-                                    modifier = Modifier.size(14.dp),
                                 )
+                            }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier.height(16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (knownFinds.isNotEmpty()) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                knownFinds.forEach { knownFind ->
+                                    RoomCardFindIcon(
+                                        find = knownFind.find,
+                                        contentDescription = when (knownFind.find) {
+                                            RoomCardFind.GEM -> gemLabel
+                                            RoomCardFind.CURSE -> curseLabel
+                                        },
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
                             }
                         }
                     }
