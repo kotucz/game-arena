@@ -20,7 +20,7 @@ data class HauntedPlayerViewState(
     val activePlayerId: HauntedPlayerId,
     val rooms: List<GridCoord>,
     val hallways: List<HallwaySlot>,
-    val pieceSupplies: Map<HauntedPlayerId, List<PieceStrength>>,
+    val pieceSupplies: Map<HauntedPlayerId, List<PlacedPiece>>,
     val revealedRoomCards: Map<GridCoord, RoomCard>,
     val knownRoomFindsByRoom: Map<GridCoord, List<KnownRoomFind>>,
 ) {
@@ -28,11 +28,11 @@ data class HauntedPlayerViewState(
     val isMyTurn: Boolean
         get() = activePlayerId == playerId
 
-    /** This player's remaining pieces, in starting-supply order. */
-    val mySupply: List<PieceStrength>
+    /** This player's remaining pieces (the same objects placed in hallways), in supply order. */
+    val mySupply: List<PlacedPiece>
         get() = pieceSupplies[playerId].orEmpty()
 
-    fun supplyOf(playerId: HauntedPlayerId): List<PieceStrength> =
+    fun supplyOf(playerId: HauntedPlayerId): List<PlacedPiece> =
         pieceSupplies[playerId].orEmpty()
 
     /** The room card this player has revealed in [room], or null if unrevealed to them. */

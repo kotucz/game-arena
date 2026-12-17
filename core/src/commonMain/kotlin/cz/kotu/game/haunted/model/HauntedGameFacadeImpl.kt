@@ -25,7 +25,7 @@ class HauntedGameFacadeImpl(
         playerId: HauntedPlayerId,
         hallwayId: String,
         room: GridCoord,
-        selectedPieces: List<PieceStrength>,
+        selectedPieces: List<PlacedPiece>,
     ): Result<Unit> = mutex.withLock {
         update { state -> state.inspectRoom(playerId, hallwayId, room, selectedPieces) }
     }

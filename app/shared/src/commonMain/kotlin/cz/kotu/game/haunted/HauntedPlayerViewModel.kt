@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HauntedPlayerFacade
 import cz.kotu.game.haunted.model.HauntedPlayerViewState
+import cz.kotu.game.haunted.model.PlacedPiece
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,7 +41,9 @@ internal class HauntedPlayerViewModel(
     var errorMessage by mutableStateOf<String?>(null)
         private set
 
-    var selectedPieceIndexes by mutableStateOf(emptySet<Int>())
+    // Pieces are tracked by identity (their stable ID), not supply
+    // position, so selection survives any supply reordering.
+    var selectedPieces by mutableStateOf(emptySet<PlacedPiece>())
         private set
 
     // Hallway selection is client-only: it is local turn-building state and
@@ -48,14 +51,14 @@ internal class HauntedPlayerViewModel(
     var selectedHallwayId by mutableStateOf<String?>(null)
         private set
 
-    fun setPieceSelected(index: Int, selected: Boolean) {
+    fun setPieceSelected(piece: PlacedPiece, selected: Boolean) {
         // Only the active player builds a turn; the core rejects out-of-turn
         // inspections authoritatively, this just keeps local state clean.
         if (viewState.value?.isMyTurn == false) return
-        selectedPieceIndexes = if (selected) {
-            selectedPieceIndexes + index
+        selectedPieces = if (selected) {
+            selectedPieces + piece
         } else {
-            selectedPieceIndexes - index
+            selectedPieces - piece
         }
     }
 
@@ -79,13 +82,15 @@ internal class HauntedPlayerViewModel(
             // Waits for the first server/local state; the UI cannot trigger an
             // inspection before that exists, so in practice this never suspends.
             val supply = viewState.filterNotNull().first().mySupply
-            val selectedPieces = selectedPieceIndexes.sorted().mapNotNull { supply.getOrNull(it) }
+            // Resolve the selected pieces against the current supply (in
+            // supply order); pieces no longer in supply are dropped.
+            val piecesToPlace = supply.filter { it in selectedPieces }
             actionInProgress = true
             errorMessage = null
-            gameFacade.inspectRoom(hallwayId, room, selectedPieces)
+            gameFacade.inspectRoom(hallwayId, room, piecesToPlace)
                 .onSuccess {
                     selectedHallwayId = null
-                    selectedPieceIndexes = emptySet()
+                    selectedPieces = emptySet()
                 }
                 .onFailure { error -> errorMessage = error.message }
             actionInProgress = false
@@ -101,7 +106,7 @@ internal class HauntedPlayerViewModel(
             gameFacade.passTurn()
                 .onSuccess {
                     selectedHallwayId = null
-                    selectedPieceIndexes = emptySet()
+                    selectedPieces = emptySet()
                 }
                 .onFailure { error -> errorMessage = error.message }
             actionInProgress = false

@@ -46,6 +46,14 @@ enum class PieceStrength(val value: Int) {
     }
 }
 
+/**
+ * One physical game piece. It lives either in its owner's supply
+ * ([HauntedGameState.pieceSupplies]) or placed in a hallway ([HallwaySlot.pieces])
+ * and moves between the two as a whole object. [id] is its stable identity,
+ * assigned once when the game is created; it never changes, so clients can
+ * track the same piece across supply and board (e.g. for shared-element
+ * animations) without deriving tokens.
+ */
 @Serializable
 data class PlacedPiece(
     val id: String,
@@ -210,7 +218,7 @@ data class HauntedGameState private constructor(
     val players: List<HauntedPlayerId>,
     /** The only player allowed to act: [inspectRoom] and [passTurn] advance the turn. */
     val activePlayerId: HauntedPlayerId,
-    val pieceSupplies: Map<HauntedPlayerId, List<PieceStrength>>,
+    val pieceSupplies: Map<HauntedPlayerId, List<PlacedPiece>>,
     val rooms: List<GridCoord>,
     val hallways: List<HallwaySlot>,
     private val roomCardsByRoom: Map<GridCoord, RoomCard>,
@@ -235,7 +243,7 @@ data class HauntedGameState private constructor(
         playerId: HauntedPlayerId,
         hallwayId: String,
         room: GridCoord,
-        selectedPieces: List<PieceStrength> = emptyList(),
+        selectedPieces: List<PlacedPiece> = emptyList(),
     ): HauntedGameState {
         require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
         require(playerId == activePlayerId) {
@@ -253,9 +261,11 @@ data class HauntedGameState private constructor(
         val piecesToPlace = selectedPieces.ifEmpty { listOfNotNull(supply.firstOrNull()) }
         require(piecesToPlace.isNotEmpty()) { "Player has no pieces left: ${playerId.value}" }
         val remainingSupply = supply.toMutableList()
-        piecesToPlace.forEach { strength ->
-            require(remainingSupply.remove(strength)) {
-                "Player does not have a $strength piece left: ${playerId.value}"
+        // The exact supply pieces move to the hallway: same objects, same
+        // IDs, so clients keep tracking each piece by its identity.
+        piecesToPlace.forEach { piece ->
+            require(piece.ownerId == playerId && remainingSupply.remove(piece)) {
+                "Player ${playerId.value} does not have piece ${piece.id} (${piece.strength}) in supply."
             }
         }
         // A hallway already holding this player's pieces is off limits to them.
@@ -266,30 +276,20 @@ data class HauntedGameState private constructor(
         // strength already placed there; the displaced pieces return to supply.
         val displacedPieces = hallway.pieces.filter { it.ownerId != playerId }
         val requiredStrength = 2 * displacedPieces.sumOf { it.strength.value }
-        val placedStrength = piecesToPlace.sumOf { it.value }
+        val placedStrength = piecesToPlace.sumOf { it.strength.value }
         require(placedStrength >= requiredStrength) {
             "Replacing pieces in hallway ${hallway.id} requires strength at least $requiredStrength, " +
                     "but player ${playerId.value} placed $placedStrength."
         }
-        // Number from the highest live piece number: pieces returned to a
-        // supply and placed again must not reuse the ID of a piece still out.
-        val firstPieceNumber = hallways.flatMap { slot -> slot.pieces }
-            .filter { it.ownerId == playerId }
-            .maxOfOrNull { it.id.substringAfterLast("-").toIntOrNull() ?: 0 }
-            ?.plus(1) ?: 1
-        val pieces = piecesToPlace.mapIndexed { index, strength ->
-            PlacedPiece(
-                id = "haunted-piece-${playerId.value}-${firstPieceNumber + index}",
-                ownerId = playerId,
-                strength = strength,
-            )
-        }
         val roomCard = roomCardsByRoom.getValue(room)
         val playerRevealedCards = revealedRoomCardsByPlayer.getValue(playerId)
         val updatedSupplies = (pieceSupplies + (playerId to remainingSupply)).toMutableMap()
+        // Displaced pieces move back to their owner's supply as the same
+        // objects, keeping supply order by strength and stable ID.
         displacedPieces.groupBy { it.ownerId }.forEach { (ownerId, ownerPieces) ->
-            val restoredSupply = updatedSupplies[ownerId].orEmpty() + ownerPieces.map { it.strength }
-            updatedSupplies[ownerId] = restoredSupply.sortedBy { it.value }
+            val restoredSupply = updatedSupplies[ownerId].orEmpty() + ownerPieces
+            updatedSupplies[ownerId] =
+                restoredSupply.sortedWith(compareBy<PlacedPiece> { it.strength.value }.thenBy { it.id })
         }
 
         return copy(
@@ -297,7 +297,7 @@ data class HauntedGameState private constructor(
             pieceSupplies = updatedSupplies,
             hallways = hallways.map { slot ->
                 if (slot.id == hallway.id) {
-                    slot.copy(pieces = slot.pieces.filter { it.ownerId == playerId } + pieces)
+                    slot.copy(pieces = slot.pieces.filter { it.ownerId == playerId } + piecesToPlace)
                 } else {
                     slot
                 }
@@ -325,7 +325,7 @@ data class HauntedGameState private constructor(
      * player has pieces left the turn stays with the current active player
      * (there is no legal inspection left to make).
      */
-    private fun nextActivePlayerId(supplies: Map<HauntedPlayerId, List<PieceStrength>>): HauntedPlayerId {
+    private fun nextActivePlayerId(supplies: Map<HauntedPlayerId, List<PlacedPiece>>): HauntedPlayerId {
         val currentIndex = players.indexOf(activePlayerId)
         return (1..players.size).map { players[(currentIndex + it) % players.size] }
             .firstOrNull { !supplies[it].isNullOrEmpty() } ?: activePlayerId
@@ -356,10 +356,20 @@ data class HauntedGameState private constructor(
             }
             val players = (1..playerCount).map { number -> HauntedPlayerId("haunted-player-$number") }
             val rooms = GridCoord.all
+            // Each physical piece gets a stable ID once, when the game is created.
+            val pieceSupplies = players.associateWith { playerId ->
+                PieceStrength.startingSupply().mapIndexed { index, strength ->
+                    PlacedPiece(
+                        id = "haunted-piece-${playerId.value}-${index + 1}",
+                        ownerId = playerId,
+                        strength = strength,
+                    )
+                }
+            }
             return HauntedGameState(
                 players = players,
                 activePlayerId = players.first(),
-                pieceSupplies = players.associateWith { PieceStrength.startingSupply() },
+                pieceSupplies = pieceSupplies,
                 rooms = rooms,
                 hallways = HallwaySlot.all(),
                 roomCardsByRoom = assignRoomCardsByRow(rooms, random),

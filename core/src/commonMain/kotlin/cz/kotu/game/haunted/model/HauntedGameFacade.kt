@@ -10,7 +10,7 @@ interface HauntedGameFacade {
         playerId: HauntedPlayerId,
         hallwayId: String,
         room: GridCoord,
-        selectedPieces: List<PieceStrength>,
+        selectedPieces: List<PlacedPiece>,
     ): Result<Unit>
 
     /** End [playerId]'s turn without inspecting a room. */

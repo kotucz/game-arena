@@ -30,7 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cz.kotu.game.haunted.model.HauntedPlayerId
-import cz.kotu.game.haunted.model.PieceStrength
+import cz.kotu.game.haunted.model.PlacedPiece
 import gamearena.app.shared.generated.resources.Res
 import gamearena.app.shared.generated.resources.haunted_connecting
 import gamearena.app.shared.generated.resources.haunted_gameplay_placeholder
@@ -145,16 +145,16 @@ internal fun HauntedPlayerScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                phaseSupply.forEachIndexed { index, piece ->
-                                    val token = hauntedSupplyPieceToken(phaseState, index)
+                                phaseSupply.forEach { piece ->
+                                    val token = hauntedPieceToken(piece)
                                     key(token) {
                                         HauntedPiece(
-                                            piece = piece,
+                                            piece = piece.strength,
                                             ownerColor = player.color.color,
-                                            selected = index in playerViewModel.selectedPieceIndexes,
+                                            selected = piece in playerViewModel.selectedPieces,
                                             enabled = phaseState.isMyTurn,
                                             onSelectedChange = { selected ->
-                                                playerViewModel.setPieceSelected(index, selected)
+                                                playerViewModel.setPieceSelected(piece, selected)
                                             },
                                             modifier = with(sharedTransitionScope) {
                                                 Modifier.sharedElement(
@@ -221,7 +221,7 @@ internal fun HauntedPlayerScreen(
 @Composable
 private fun HauntedOtherPlayerSupply(
     player: HauntedLocalPlayer,
-    supply: List<PieceStrength>,
+    supply: List<PlacedPiece>,
     color: Color?,
 ) {
     Row(
@@ -246,7 +246,7 @@ private fun HauntedOtherPlayerSupply(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 supply.forEach { piece ->
-                    HauntedPiece(piece = piece, ownerColor = color, compact = true)
+                    HauntedPiece(piece = piece.strength, ownerColor = color, compact = true)
                 }
             }
         }

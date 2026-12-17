@@ -16,8 +16,12 @@ class HauntedPlayerViewStateTest {
     private fun revealedState(): Pair<HauntedGameState, Pair<HauntedPlayerId, HauntedPlayerId>> {
         val state = HauntedGameState.create(playerCount = 2, random = Random(42))
         val (player1, player2) = state.players
-        val afterP1 = state.inspectRoom(player1, "H_0_0", roomA, listOf(PieceStrength.TWO))
-        val afterP2 = afterP1.inspectRoom(player2, "H_1_0", roomB, listOf(PieceStrength.ONE))
+        val afterP1 = state.inspectRoom(
+            player1, "H_0_0", roomA, state.piecesFor(player1, listOf(PieceStrength.TWO)),
+        )
+        val afterP2 = afterP1.inspectRoom(
+            player2, "H_1_0", roomB, afterP1.piecesFor(player2, listOf(PieceStrength.ONE)),
+        )
         return afterP2 to (player1 to player2)
     }
 
@@ -65,6 +69,7 @@ class HauntedPlayerViewStateTest {
         assertEquals(state.pieceSupplies, view1.pieceSupplies)
 
         // Supply helpers: own supply excludes the placed TWO; others' supply is public.
+        // Supplies carry the same PlacedPiece objects as the hallways.
         assertEquals(state.pieceSupplies.getValue(player1), view1.mySupply)
         assertEquals(state.pieceSupplies.getValue(player2), view1.supplyOf(player2))
         assertEquals(emptyList(), view1.supplyOf(HauntedPlayerId("absent")))

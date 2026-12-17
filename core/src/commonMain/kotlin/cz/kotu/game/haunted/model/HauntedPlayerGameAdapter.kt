@@ -14,7 +14,7 @@ class HauntedPlayerGameAdapter(
     override suspend fun inspectRoom(
         hallwayId: String,
         room: GridCoord,
-        selectedPieces: List<PieceStrength>,
+        selectedPieces: List<PlacedPiece>,
     ): Result<Unit> =
         gameFacade.inspectRoom(playerId, hallwayId, room, selectedPieces)
 

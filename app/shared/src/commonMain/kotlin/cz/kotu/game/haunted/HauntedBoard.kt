@@ -107,7 +107,6 @@ internal fun HauntedBoard(
                                     hallway.strengthOf(viewState.playerId) == 0,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
-                            viewState = viewState,
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                             modifier = Modifier.weight(CORRIDOR_WEIGHT).fillMaxHeight(),
@@ -133,7 +132,6 @@ internal fun HauntedBoard(
                                     hallway.strengthOf(viewState.playerId) == 0,
                             actionLabel = hallwayActionLabel,
                             onClick = { onSelectHallway(hallway.id) },
-                            viewState = viewState,
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -238,7 +236,6 @@ private fun HallwayCorridor(
     canSelect: Boolean,
     actionLabel: String,
     onClick: () -> Unit,
-    viewState: HauntedPlayerViewState,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?,
 ) {
@@ -262,7 +259,6 @@ private fun HallwayCorridor(
                         HauntedPlacedPiece(
                             piece = piece,
                             ownerColor = playerColors.getValue(piece.ownerId),
-                            viewState = viewState,
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                         )
@@ -274,7 +270,6 @@ private fun HallwayCorridor(
                         HauntedPlacedPiece(
                             piece = piece,
                             ownerColor = playerColors.getValue(piece.ownerId),
-                            viewState = viewState,
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                         )
@@ -289,14 +284,13 @@ private fun HallwayCorridor(
 private fun HauntedPlacedPiece(
     piece: PlacedPiece,
     ownerColor: Color,
-    viewState: HauntedPlayerViewState,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?,
 ) {
     val sharedModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
         with(sharedTransitionScope) {
             Modifier.sharedElement(
-                sharedContentState = rememberSharedContentState(hauntedPlacedPieceToken(viewState, piece)),
+                sharedContentState = rememberSharedContentState(hauntedPieceToken(piece)),
                 animatedVisibilityScope = animatedVisibilityScope,
                 boundsTransform = hauntedPieceBoundsTransform(),
             )
