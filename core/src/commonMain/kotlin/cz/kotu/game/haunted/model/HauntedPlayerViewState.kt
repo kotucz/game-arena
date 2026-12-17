@@ -23,10 +23,11 @@ data class HauntedPlayerViewState(
     val pieceSupplies: Map<HauntedPlayerId, List<PlacedPiece>>,
     val revealedRoomCards: Map<GridCoord, RoomCard>,
     val knownRoomFindsByRoom: Map<GridCoord, List<KnownRoomFind>>,
+    val isGameOver: Boolean = false,
 ) {
-    /** True when it is this player's turn to inspect a room. */
+    /** True when the game is still active and it is this player's turn to act. */
     val isMyTurn: Boolean
-        get() = activePlayerId == playerId
+        get() = !isGameOver && activePlayerId == playerId
 
     /** This player's remaining pieces (the same objects placed in hallways), in supply order. */
     val mySupply: List<PlacedPiece>
@@ -62,5 +63,6 @@ fun HauntedGameState.toPlayerViewState(playerId: HauntedPlayerId): HauntedPlayer
         }.toMap(),
         knownRoomFindsByRoom = rooms.associateWith { room -> knownRoomFinds(playerId, room) }
             .filterValues { it.isNotEmpty() },
+        isGameOver = isGameOver,
     )
 }

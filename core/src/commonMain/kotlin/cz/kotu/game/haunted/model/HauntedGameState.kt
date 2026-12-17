@@ -216,16 +216,23 @@ data class HallwaySlot(
 @ConsistentCopyVisibility
 data class HauntedGameState private constructor(
     val players: List<HauntedPlayerId>,
-    /** The only player allowed to act: [inspectRoom] and [passTurn] advance the turn. */
+    /** The only player allowed to act while the game is active: [inspectRoom] and [passTurn] advance the turn. */
     val activePlayerId: HauntedPlayerId,
     val pieceSupplies: Map<HauntedPlayerId, List<PlacedPiece>>,
     val rooms: List<GridCoord>,
     val hallways: List<HallwaySlot>,
     private val roomCardsByRoom: Map<GridCoord, RoomCard>,
     private val revealedRoomCardsByPlayer: Map<HauntedPlayerId, Map<GridCoord, RoomCard>>,
+    val consecutivePasses: Int = 0,
+    val remainingFinalTurns: Int? = null,
+    val isGameOver: Boolean = false,
 ) {
     init {
         require(activePlayerId in players) { "Active player is not part of this game: ${activePlayerId.value}" }
+        require(consecutivePasses >= 0) { "Consecutive passes cannot be negative: $consecutivePasses" }
+        require(remainingFinalTurns == null || remainingFinalTurns >= 0) {
+            "Remaining final turns cannot be negative: $remainingFinalTurns"
+        }
     }
 
     /**
@@ -245,6 +252,7 @@ data class HauntedGameState private constructor(
         room: GridCoord,
         selectedPieces: List<PlacedPiece> = emptyList(),
     ): HauntedGameState {
+        require(!isGameOver) { "Game is already over." }
         require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
         require(playerId == activePlayerId) {
             "Player ${playerId.value} cannot inspect a room out of turn; ${activePlayerId.value} is active."
@@ -292,8 +300,15 @@ data class HauntedGameState private constructor(
                 restoredSupply.sortedWith(compareBy<PlacedPiece> { it.strength.value }.thenBy { it.id })
         }
 
+        val nextRemainingFinalTurns = when {
+            remainingFinalTurns != null -> remainingFinalTurns - 1
+            remainingSupply.isEmpty() -> players.size
+            else -> null
+        }
+        val gameOver = nextRemainingFinalTurns == 0
+
         return copy(
-            activePlayerId = nextActivePlayerId(updatedSupplies),
+            activePlayerId = nextActivePlayerId(),
             pieceSupplies = updatedSupplies,
             hallways = hallways.map { slot ->
                 if (slot.id == hallway.id) {
@@ -304,6 +319,9 @@ data class HauntedGameState private constructor(
             },
             revealedRoomCardsByPlayer = revealedRoomCardsByPlayer +
                     (playerId to (playerRevealedCards + (room to roomCard))),
+            consecutivePasses = 0,
+            remainingFinalTurns = nextRemainingFinalTurns,
+            isGameOver = gameOver,
         )
     }
 
@@ -312,23 +330,25 @@ data class HauntedGameState private constructor(
      * room card is revealed. Only the active player may pass.
      */
     fun passTurn(playerId: HauntedPlayerId): HauntedGameState {
+        require(!isGameOver) { "Game is already over." }
         require(playerId in players) { "Player is not part of this game: ${playerId.value}" }
         require(playerId == activePlayerId) {
             "Player ${playerId.value} cannot pass out of turn; ${activePlayerId.value} is active."
         }
-        return copy(activePlayerId = nextActivePlayerId(pieceSupplies))
+        val nextConsecutivePasses = consecutivePasses + 1
+        val nextRemainingFinalTurns = remainingFinalTurns?.minus(1)
+        val gameOver = nextConsecutivePasses >= players.size || nextRemainingFinalTurns == 0
+        return copy(
+            activePlayerId = nextActivePlayerId(),
+            consecutivePasses = nextConsecutivePasses,
+            remainingFinalTurns = nextRemainingFinalTurns,
+            isGameOver = gameOver,
+        )
     }
 
-    /**
-     * The next player in [players] order after the current active player who
-     * still has pieces to place. Players out of pieces are skipped; when no
-     * player has pieces left the turn stays with the current active player
-     * (there is no legal inspection left to make).
-     */
-    private fun nextActivePlayerId(supplies: Map<HauntedPlayerId, List<PlacedPiece>>): HauntedPlayerId {
+    private fun nextActivePlayerId(): HauntedPlayerId {
         val currentIndex = players.indexOf(activePlayerId)
-        return (1..players.size).map { players[(currentIndex + it) % players.size] }
-            .firstOrNull { !supplies[it].isNullOrEmpty() } ?: activePlayerId
+        return players[(currentIndex + 1) % players.size]
     }
 
     fun revealedRoomCard(playerId: HauntedPlayerId, room: GridCoord): RoomCard? {

@@ -4,6 +4,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -210,61 +211,162 @@ class HauntedGameStateTest {
         assertNull(afterFirstPass.revealedRoomCard(first, GridCoord(0, 0)))
 
         // Passing again (now out of turn for the first player) is rejected,
-        // while successive passes cycle through every player.
+        // while successive passes advance through every player until all pass.
         assertFailsWith<IllegalArgumentException> { afterFirstPass.passTurn(first) }
         val afterSecondPass = afterFirstPass.passTurn(second)
         assertEquals(third, afterSecondPass.activePlayerId)
-        assertEquals(first, afterSecondPass.passTurn(third).activePlayerId)
-    }
+        assertFalse(afterSecondPass.isGameOver)
 
-    @Test
-    fun passTurnSkipsPlayersWhoHaveRunOutOfPieces() {
-        var state = HauntedGameState.create(2)
-        val (first, second) = state.players
-
-        // The first player spends every piece (in a fresh hallway each turn)
-        // while the second passes each turn, so the turn keeps coming back
-        // to the first player.
-        repeat(9) { index ->
-            val hallway = state.hallways[index]
-            state = state.inspectRoom(first, hallway.id, hallway.adjacentRooms.first)
-            if (state.activePlayerId == second) {
-                state = state.passTurn(second)
-            }
+        val afterThirdPass = afterSecondPass.passTurn(third)
+        assertTrue(afterThirdPass.isGameOver)
+        assertEquals(3, afterThirdPass.consecutivePasses)
+        assertFailsWith<IllegalArgumentException> { afterThirdPass.passTurn(afterThirdPass.activePlayerId) }
+        val hallway = afterThirdPass.hallways.first()
+        assertFailsWith<IllegalArgumentException> {
+            afterThirdPass.inspectRoom(afterThirdPass.activePlayerId, hallway.id, hallway.adjacentRooms.first)
         }
-
-        assertEquals(emptyList(), state.pieceSupplies.getValue(first))
-        // With only the second player left holding pieces, passing hands the
-        // turn straight back to them instead of to the exhausted player.
-        assertEquals(second, state.activePlayerId)
-        assertEquals(second, state.passTurn(second).activePlayerId)
     }
 
     @Test
-    fun turnSkipsPlayersWhoHaveRunOutOfPieces() {
+    fun inspectRoomResetsConsecutivePasses() {
+        val state = HauntedGameState.create(3)
+        val (first, second, third) = state.players
+
+        val afterTwoPasses = state.passTurn(first).passTurn(second)
+        assertEquals(2, afterTwoPasses.consecutivePasses)
+        assertFalse(afterTwoPasses.isGameOver)
+
+        val hallway = afterTwoPasses.hallways.first()
+        val afterInspect = afterTwoPasses.inspectRoom(third, hallway.id, hallway.adjacentRooms.first)
+        assertEquals(0, afterInspect.consecutivePasses)
+        assertFalse(afterInspect.isGameOver)
+
+        // All three players must pass consecutively after the inspection to end the game.
+        val afterNextTwoPasses = afterInspect.passTurn(first).passTurn(second)
+        assertFalse(afterNextTwoPasses.isGameOver)
+        assertTrue(afterNextTwoPasses.passTurn(third).isGameOver)
+    }
+
+    @Test
+    fun placingLastPieceGivesEveryPlayerIncludingExhaustedPlayerOneMoreTurn() {
         var state = HauntedGameState.create(3)
         val (first, second, third) = state.players
 
-        // The first player spends every piece in a fresh hallway each turn
-        // while the others pass; exhausted players are skipped instead of
-        // becoming active with no legal inspection to make.
-        repeat(9) { index ->
-            assertTrue(
-                state.pieceSupplies.getValue(state.activePlayerId).isNotEmpty(),
-                "Active player ${state.activePlayerId} has no pieces",
-            )
+        // First player spends all 9 pieces while second and third inspect/pass;
+        // on the 9th turn first places their last piece, triggering the final round.
+        repeat(8) { index ->
             val hallway = state.hallways[index]
             state = state.inspectRoom(first, hallway.id, hallway.adjacentRooms.first)
-            state = state.passTurn(state.activePlayerId)
-            state = state.passTurn(state.activePlayerId)
+            state = state.passTurn(second)
+            state = state.passTurn(third)
         }
+        assertFalse(state.isGameOver)
+        assertNull(state.remainingFinalTurns)
 
+        val ninthHallway = state.hallways[8]
+        state = state.inspectRoom(first, ninthHallway.id, ninthHallway.adjacentRooms.first)
         assertEquals(emptyList(), state.pieceSupplies.getValue(first))
-        // The turn now cycles between the two remaining players, skipping
-        // the exhausted first player.
+        assertEquals(3, state.remainingFinalTurns)
+        assertFalse(state.isGameOver)
         assertEquals(second, state.activePlayerId)
-        assertEquals(third, state.passTurn(second).activePlayerId)
-        assertEquals(second, state.passTurn(second).passTurn(third).activePlayerId)
+
+        // Turn 1 of final round: second inspects.
+        val secondHallway = state.hallways[9]
+        state = state.inspectRoom(second, secondHallway.id, secondHallway.adjacentRooms.first)
+        assertEquals(2, state.remainingFinalTurns)
+        assertFalse(state.isGameOver)
+        assertEquals(third, state.activePlayerId)
+
+        // Turn 2 of final round: third passes.
+        state = state.passTurn(third)
+        assertEquals(1, state.remainingFinalTurns)
+        assertFalse(state.isGameOver)
+        // The exhausted first player is NOT skipped — they get one more turn.
+        assertEquals(first, state.activePlayerId)
+
+        // Turn 3 of final round: first passes (no pieces left), ending the game.
+        state = state.passTurn(first)
+        assertEquals(0, state.remainingFinalTurns)
+        assertTrue(state.isGameOver)
+        assertFailsWith<IllegalArgumentException> { state.passTurn(state.activePlayerId) }
+    }
+
+    @Test
+    fun exhaustedPlayerCanInspectOnFinalTurnIfPiecesWereDisplaced() {
+        var state = HauntedGameState.create(2)
+        val (first, second) = state.players
+
+        // First player places all 9 pieces (spending a ONE on H_0_0 last).
+        val firstHallways = state.hallways.take(9)
+        repeat(8) { index ->
+            val piece = state.pieceSupplies.getValue(first).last()
+            state = state.inspectRoom(
+                first,
+                firstHallways[index].id,
+                firstHallways[index].adjacentRooms.first,
+                listOf(piece),
+            )
+            state = state.passTurn(second)
+        }
+        val lastPiece = state.pieceSupplies.getValue(first).single()
+        assertEquals(PieceStrength.ONE, lastPiece.strength)
+        state = state.inspectRoom(
+            first,
+            firstHallways[8].id,
+            firstHallways[8].adjacentRooms.first,
+            listOf(lastPiece),
+        )
+        assertEquals(emptyList(), state.pieceSupplies.getValue(first))
+        assertEquals(2, state.remainingFinalTurns)
+        assertEquals(second, state.activePlayerId)
+
+        // Second player displaces first's ONE with a TWO, returning it to first's supply.
+        val replacement = state.piecesFor(second, listOf(PieceStrength.TWO))
+        state = state.inspectRoom(
+            second,
+            firstHallways[8].id,
+            firstHallways[8].adjacentRooms.first,
+            replacement,
+        )
+        assertEquals(listOf(lastPiece), state.pieceSupplies.getValue(first))
+        assertEquals(1, state.remainingFinalTurns)
+        assertFalse(state.isGameOver)
+        assertEquals(first, state.activePlayerId)
+
+        // First player uses the returned piece on their final turn, and the game ends.
+        val freshHallway = state.hallways[9]
+        state = state.inspectRoom(first, freshHallway.id, freshHallway.adjacentRooms.first, listOf(lastPiece))
+        assertEquals(0, state.remainingFinalTurns)
+        assertTrue(state.isGameOver)
+    }
+
+    @Test
+    fun secondPlayerEmptyingSupplyDuringFinalRoundDoesNotExtendFinalRound() {
+        var state = HauntedGameState.create(3)
+        val (first, second, third) = state.players
+
+        // First player places all 9 pieces in one turn; second places 8 pieces
+        // across turns while third passes, so second has 1 piece left.
+        // Simpler: first places all 9 pieces in one turn on H_0_0.
+        state = state.inspectRoom(first, "H_0_0", GridCoord(0, 0), state.pieceSupplies.getValue(first))
+        assertEquals(3, state.remainingFinalTurns)
+        assertEquals(second, state.activePlayerId)
+
+        // Second player places all 9 of their pieces on their final turn.
+        state = state.inspectRoom(second, "H_0_1", GridCoord(0, 1), state.pieceSupplies.getValue(second))
+        assertEquals(2, state.remainingFinalTurns)
+        assertFalse(state.isGameOver)
+        assertEquals(third, state.activePlayerId)
+
+        // Third and first complete their one remaining turn; game ends without extending.
+        state = state.passTurn(third)
+        assertEquals(1, state.remainingFinalTurns)
+        assertFalse(state.isGameOver)
+        assertEquals(first, state.activePlayerId)
+
+        state = state.passTurn(first)
+        assertEquals(0, state.remainingFinalTurns)
+        assertTrue(state.isGameOver)
     }
 
     @Test

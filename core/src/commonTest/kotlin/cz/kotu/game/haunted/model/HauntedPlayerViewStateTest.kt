@@ -4,6 +4,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -97,5 +98,21 @@ class HauntedPlayerViewStateTest {
         assertFailsWith<IllegalArgumentException> {
             state.toPlayerViewState(HauntedPlayerId("outsider"))
         }
+    }
+
+    @Test
+    fun viewMarksGameOverAndDisablesTurnForAllPlayers() {
+        val state = HauntedGameState.create(playerCount = 2, random = Random(42))
+        val (first, second) = state.players
+
+        val ended = state.passTurn(first).passTurn(second)
+        assertTrue(ended.isGameOver)
+
+        val view1 = ended.toPlayerViewState(first)
+        val view2 = ended.toPlayerViewState(second)
+        assertTrue(view1.isGameOver)
+        assertTrue(view2.isGameOver)
+        assertFalse(view1.isMyTurn)
+        assertFalse(view2.isMyTurn)
     }
 }

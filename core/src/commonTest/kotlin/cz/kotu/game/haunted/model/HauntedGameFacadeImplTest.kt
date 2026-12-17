@@ -87,10 +87,12 @@ class HauntedGameFacadeImplTest {
         assertEquals(before.hallways, afterPass.hallways)
         assertTrue(facade.passTurn(first).isFailure)
 
-        // The player adapter passes for its bound player only.
+        // The player adapter passes for its bound player only; when all players
+        // consecutively pass, the game ends immediately.
         val adapter = HauntedPlayerGameAdapter(second, facade)
         assertTrue(adapter.passTurn().isSuccess)
-        assertEquals(first, facade.gameState.value.activePlayerId)
+        assertTrue(facade.gameState.value.isGameOver)
+        assertTrue(facade.passTurn(facade.gameState.value.activePlayerId).isFailure)
     }
 
     @Test

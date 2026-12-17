@@ -36,6 +36,7 @@ import cz.kotu.game.haunted.model.HauntedPlayerId
 import cz.kotu.game.haunted.model.PlacedPiece
 import gamearena.app.shared.generated.resources.Res
 import gamearena.app.shared.generated.resources.haunted_connecting
+import gamearena.app.shared.generated.resources.haunted_game_over
 import gamearena.app.shared.generated.resources.haunted_gameplay_placeholder
 import gamearena.app.shared.generated.resources.haunted_inspection_prompt
 import gamearena.app.shared.generated.resources.haunted_no_pieces_remaining
@@ -99,7 +100,13 @@ internal fun HauntedPlayerScreen(
                     modifier = Modifier.height(80.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
-                    if (viewState.isMyTurn) {
+                    if (viewState.isGameOver) {
+                        Text(
+                            text = stringResource(Res.string.haunted_game_over),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    } else if (viewState.isMyTurn) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -227,7 +234,9 @@ internal fun HauntedPlayerScreen(
                     }
                 }
                 Text(
-                    text = playerViewModel.errorMessage ?: if (!viewState.isMyTurn) {
+                    text = playerViewModel.errorMessage ?: if (viewState.isGameOver) {
+                        stringResource(Res.string.haunted_game_over)
+                    } else if (!viewState.isMyTurn) {
                         stringResource(Res.string.haunted_waiting_for_turn, activePlayerName)
                     } else if (playerViewModel.selectedHallwayId != null) {
                         stringResource(Res.string.haunted_inspection_prompt)
