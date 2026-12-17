@@ -23,6 +23,9 @@
     <string name="haunted_room_card">Room card: %1$s</string>
     <string name="haunted_room_card_board">Room cards</string>
     <string name="haunted_room_card_set_header">Set</string>
+    <string name="haunted_room_card_reorder_row">Reorder set %1$s</string>
+    <string name="haunted_room_card_move_row_up">Move row up</string>
+    <string name="haunted_room_card_move_row_down">Move row down</string>
     <string name="haunted_room_card_hidden_accessibility">Set %1$s, %2$s: pointer not inspected, %3$s</string>
     <string name="haunted_room_card_revealed_accessibility">Set %1$s, %2$s: pointer inspected in room %3$d.%4$d, %5$s
     </string>

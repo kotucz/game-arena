@@ -220,6 +220,8 @@ internal fun HauntedPlayerScreen(
                         }
                         HauntedRoomCardBoard(
                             viewState = viewState,
+                            rowOrder = playerViewModel.roomCardRowOrder,
+                            onMoveRow = playerViewModel::moveRoomCardRow,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }

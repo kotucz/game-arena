@@ -9,6 +9,7 @@ import cz.kotu.game.haunted.model.GridCoord
 import cz.kotu.game.haunted.model.HauntedPlayerFacade
 import cz.kotu.game.haunted.model.HauntedPlayerViewState
 import cz.kotu.game.haunted.model.PlacedPiece
+import cz.kotu.game.haunted.model.RoomCardSet
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +51,22 @@ internal class HauntedPlayerViewModel(
     // is sent to the game only together with the pieces and inspected room.
     var selectedHallwayId by mutableStateOf<String?>(null)
         private set
+
+    var roomCardRowOrder by mutableStateOf(RoomCardSet.entries.toList())
+        private set
+
+    fun moveRoomCardRow(set: RoomCardSet, targetIndex: Int) {
+        val currentOrder = roomCardRowOrder
+        val currentIndex = currentOrder.indexOf(set)
+        if (currentIndex < 0) return
+
+        val boundedTargetIndex = targetIndex.coerceIn(currentOrder.indices)
+        if (currentIndex == boundedTargetIndex) return
+
+        val updatedOrder = currentOrder.toMutableList()
+        updatedOrder.add(boundedTargetIndex, updatedOrder.removeAt(currentIndex))
+        roomCardRowOrder = updatedOrder
+    }
 
     fun setPieceSelected(piece: PlacedPiece, selected: Boolean) {
         // Only the active player builds a turn; the core rejects out-of-turn
