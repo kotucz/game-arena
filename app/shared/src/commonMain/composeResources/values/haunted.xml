@@ -24,7 +24,9 @@
     <string name="haunted_room_card_board">Room cards</string>
     <string name="haunted_room_card_set_header">Set</string>
     <string name="haunted_room_card_hidden_accessibility">Set %1$s, %2$s: pointer not inspected, %3$s</string>
-    <string name="haunted_room_card_revealed_accessibility">Set %1$s, %2$s: pointer inspected, %3$s</string>
+    <string name="haunted_room_card_revealed_accessibility">Set %1$s, %2$s: pointer inspected in room %3$d.%4$d, %5$s
+    </string>
+    <string name="haunted_room_card_room_identifier">%1$d.%2$d</string>
     <string name="haunted_gem">Gem</string>
     <string name="haunted_curse">Curse</string>
     <string name="haunted_room_content">Known content</string>
