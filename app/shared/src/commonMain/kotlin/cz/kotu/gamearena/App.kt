@@ -63,6 +63,9 @@ fun App(
     var themeMode by remember(settings) {
         mutableStateOf(AppThemeMode.fromPreference(settings.getStringOrNull(THEME_MODE_KEY)))
     }
+    var gamesTab by remember(settings) {
+        mutableStateOf(GamesTab.fromPreference(settings.getStringOrNull(GAMES_TAB_KEY)))
+    }
 
     GameArenaTheme(themeMode) {
         val navController = rememberNavController()
@@ -121,6 +124,11 @@ fun App(
                             onThemeModeChange = { mode ->
                                 themeMode = mode
                                 settings.putString(THEME_MODE_KEY, mode.name)
+                            },
+                            selectedGamesTab = gamesTab,
+                            onGamesTabChange = { tab ->
+                                gamesTab = tab
+                                settings.putString(GAMES_TAB_KEY, tab.name)
                             },
                             onStartGotFive = { navController.navigate(GOT_FIVE_ROUTE) },
                             onStartHauntedLocal = { navController.navigate(HAUNTED_LOCAL_ROUTE) },
@@ -247,6 +255,7 @@ private fun OnlineGameScreen(
 }
 
 private const val THEME_MODE_KEY = "theme_mode"
+private const val GAMES_TAB_KEY = "games_tab"
 
 @Composable
 private fun GotFiveScreen(

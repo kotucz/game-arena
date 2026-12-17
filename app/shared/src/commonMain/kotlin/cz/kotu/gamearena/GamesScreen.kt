@@ -81,6 +81,8 @@ fun GamesScreen(
     viewModel: GamesViewModel,
     themeMode: AppThemeMode,
     onThemeModeChange: (AppThemeMode) -> Unit,
+    selectedGamesTab: GamesTab,
+    onGamesTabChange: (GamesTab) -> Unit,
     onStartGotFive: () -> Unit,
     onStartHauntedLocal: () -> Unit,
     onStartTricksLocal: () -> Unit,
@@ -91,7 +93,6 @@ fun GamesScreen(
     val error by viewModel.error.collectAsState()
     val currentUser by viewModel.currentUser.collectAsState()
     val username = currentUser?.username
-    var gamesTab by remember { mutableStateOf(GamesTab.Online) }
 
     LaunchedEffect(Unit) {
         viewModel.observeLobby()
@@ -142,11 +143,11 @@ fun GamesScreen(
         }
 
         GamesTabSelector(
-            selectedTab = gamesTab,
-            onTabSelected = { gamesTab = it },
+            selectedTab = selectedGamesTab,
+            onTabSelected = onGamesTabChange,
         )
 
-        when (gamesTab) {
+        when (selectedGamesTab) {
             GamesTab.Local -> {
                 Button(onClick = onStartGotFive, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(Res.string.arena_start_got_five))
@@ -207,9 +208,14 @@ fun GamesScreen(
     }
 }
 
-private enum class GamesTab {
+enum class GamesTab {
     Online,
-    Local,
+    Local;
+
+    companion object {
+        fun fromPreference(value: String?): GamesTab =
+            entries.firstOrNull { it.name == value } ?: Online
+    }
 }
 
 @Composable
