@@ -5,8 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
+import com.russhwolf.settings.Settings
 import cz.kotu.game.haunted.model.HauntedGameFacade
 import cz.kotu.game.haunted.model.HauntedGameFacadeImpl
+import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerGameAdapter
 import cz.kotu.game.haunted.model.HauntedPlayerId
 import me.tatarka.inject.annotations.Inject
@@ -52,8 +54,19 @@ internal class LocalHauntedGame(
 }
 
 @Inject
-class HauntedMultiPlayerViewModel : ViewModel() {
-    internal var game by mutableStateOf(createLocalGame(generation = 0, playerCount = DEFAULT_PLAYER_COUNT))
+class HauntedMultiPlayerViewModel(
+    settings: Settings,
+) : ViewModel() {
+    private val persistence = HauntedGamePersistence(settings)
+
+    internal var game by mutableStateOf(
+        createLocalGame(
+            generation = 0,
+            playerCount = DEFAULT_PLAYER_COUNT,
+            persistence = persistence,
+            initialState = persistence.restore(),
+        ),
+    )
         private set
 
     var selectedPlayerId by mutableStateOf(game.players.first().id)
@@ -63,7 +76,7 @@ class HauntedMultiPlayerViewModel : ViewModel() {
         private set
 
     fun startNewGame(playerCount: Int) {
-        val nextGame = createLocalGame(game.generation + 1, playerCount)
+        val nextGame = createLocalGame(game.generation + 1, playerCount, persistence)
         game.clearPlayerViewModels()
         game = nextGame
         selectedPlayerId = nextGame.players.first().id
@@ -83,8 +96,23 @@ class HauntedMultiPlayerViewModel : ViewModel() {
     }
 }
 
-private fun createLocalGame(generation: Int, playerCount: Int): LocalHauntedGame {
-    val facade = HauntedGameFacadeImpl(playerCount = playerCount)
+private fun createLocalGame(
+    generation: Int,
+    playerCount: Int,
+    persistence: HauntedGamePersistence,
+    initialState: HauntedGameState? = null,
+): LocalHauntedGame {
+    val delegate = if (initialState != null) {
+        HauntedGameFacadeImpl(initialState = initialState)
+    } else {
+        HauntedGameFacadeImpl(playerCount = playerCount)
+    }
+    val facade = PersistingHauntedGameFacade(delegate) {
+        persistence.save(delegate.gameState.value)
+    }
+    if (initialState == null) {
+        persistence.save(delegate.gameState.value)
+    }
     return LocalHauntedGame(
         generation = generation,
         facade = facade,

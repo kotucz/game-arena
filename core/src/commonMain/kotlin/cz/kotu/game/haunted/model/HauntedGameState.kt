@@ -222,6 +222,7 @@ data class HauntedPlayerScore(
     val totalPoints: Int get() = gemPoints + supplyPoints
 }
 
+@Serializable
 @ConsistentCopyVisibility
 data class HauntedGameState private constructor(
     val players: List<HauntedPlayerId>,
