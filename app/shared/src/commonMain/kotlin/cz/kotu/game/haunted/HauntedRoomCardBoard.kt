@@ -248,7 +248,7 @@ internal fun HauntedRoomCardBoard(
                                                 Modifier.hauntedCrossHover(
                                                     isHighlighted = isPrimaryHighlighted,
                                                     onHoverEnter = { highlightState.hoverCard(card, revealedRoom) },
-                                                    onHoverExit = { if (isPrimaryHighlighted) highlightState.clear() },
+                                                    onHoverExit = { highlightState.clearCard(card, revealedRoom) },
                                                 )
                                             } else {
                                                 Modifier

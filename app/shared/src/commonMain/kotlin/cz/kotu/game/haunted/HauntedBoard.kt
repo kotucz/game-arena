@@ -243,7 +243,7 @@ private fun HauntedRoom(
                                             Modifier.hauntedCrossHover(
                                                 isHighlighted = isCardHighlighted,
                                                 onHoverEnter = { highlightState.hoverCard(card, room) },
-                                                onHoverExit = { if (isCardHighlighted) highlightState.clear() },
+                                                onHoverExit = { highlightState.clearCard(card, room) },
                                                 highlightBackground = MaterialTheme.colorScheme.primaryContainer,
                                                 highlightBorder = MaterialTheme.colorScheme.primary,
                                             )
@@ -292,7 +292,7 @@ private fun HauntedRoom(
                                                             highlightState.hoverFind(knownFind.sourceRoom, room)
                                                         },
                                                         onHoverExit = {
-                                                            if (isFindHighlighted) highlightState.clear()
+                                                            highlightState.clearFind(knownFind.sourceRoom, room)
                                                         },
                                                         highlightBackground = MaterialTheme.colorScheme.tertiaryContainer,
                                                         highlightBorder = MaterialTheme.colorScheme.tertiary,

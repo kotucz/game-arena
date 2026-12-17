@@ -43,7 +43,19 @@ internal class HauntedCrossHighlightState(
         cardId = roomCardIn(source)?.id
     }
 
-    fun clear() {
+    fun clearCard(card: RoomCard, room: GridCoord) {
+        if (sourceRoom == room && cardId == card.id) {
+            clear()
+        }
+    }
+
+    fun clearFind(source: GridCoord, target: GridCoord) {
+        if (sourceRoom == source && targetRoom == target) {
+            clear()
+        }
+    }
+
+    private fun clear() {
         sourceRoom = null
         targetRoom = null
         cardId = null
