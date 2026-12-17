@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
@@ -92,17 +93,27 @@ internal fun HauntedPlayerScreen(
                 )
                 val activePlayerName = players.firstOrNull { it.id == viewState.activePlayerId }
                     ?.displayName ?: viewState.activePlayerId.value
-                if (viewState.isMyTurn) {
-                    Text(
-                        text = stringResource(Res.string.haunted_your_turn),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Button(
-                        onClick = playerViewModel::passTurn,
-                        enabled = !playerViewModel.actionInProgress,
-                    ) {
-                        Text(stringResource(Res.string.haunted_pass_turn))
+                Box(
+                    modifier = Modifier.height(80.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    if (viewState.isMyTurn) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.haunted_your_turn),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Button(
+                                onClick = playerViewModel::passTurn,
+                                enabled = !playerViewModel.actionInProgress,
+                            ) {
+                                Text(stringResource(Res.string.haunted_pass_turn))
+                            }
+                        }
                     }
                 }
                 // Piece supply is public information: show every other player's
