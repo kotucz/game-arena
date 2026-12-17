@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import cz.kotu.game.haunted.model.HauntedGameState
 import cz.kotu.game.haunted.model.HauntedPlayerId
 import cz.kotu.game.haunted.model.PlacedPiece
 import gamearena.app.shared.generated.resources.Res
@@ -123,13 +124,20 @@ internal fun HauntedPlayerScreen(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
+                                    val pointsPerStrength =
+                                        HauntedGameState.supplyPointsPerStrength(viewState.players.size)
                                     players.sortedByDescending { scores[it.id]?.totalPoints ?: 0 }
                                         .forEach { scoredPlayer ->
                                             val score = scores[scoredPlayer.id] ?: return@forEach
+                                            val supplyStrength = viewState.supplyOf(scoredPlayer.id)
+                                                .sumOf { it.strength.value }
                                             Text(
                                                 text = stringResource(
                                                     Res.string.haunted_player_score,
                                                     scoredPlayer.displayName,
+                                                    score.gemPoints,
+                                                    supplyStrength,
+                                                    pointsPerStrength,
                                                     score.totalPoints,
                                                 ),
                                                 style = MaterialTheme.typography.bodyMedium,
